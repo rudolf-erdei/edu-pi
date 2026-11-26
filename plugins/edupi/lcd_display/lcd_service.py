@@ -15,6 +15,25 @@ from .mood import Mood, MoodManager
 
 logger = logging.getLogger(__name__)
 
+TEXT_FONT_CANDIDATES = (
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
+)
+
+
+def _text_font(size: int):
+    """A scalable bold font, or Pillow's scalable default when none exists."""
+    for path in TEXT_FONT_CANDIDATES:
+        try:
+            return ImageFont.truetype(path, size)
+        except OSError:
+            continue
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:  # very old Pillow cannot scale its default font
+        return ImageFont.load_default()
+
 # Try to import Adafruit libraries for LCD control
 try:
     import digitalio
@@ -506,6 +525,11 @@ class LCDService:
         # Immediately display the new mood face
         self.show_face_for_mood(mood, face_variant=0)
 
+        # Displaying text pauses the loop and leaves it paused. Choosing a mood
+        # is the teacher asking for the face back, so resume the alternation.
+        if self.is_animation_running() and self._animation_paused:
+            self.resume_face_animation()
+
         logger.info(f"Mood changed from {old_mood.value} to {mood.value}")
         return True
 
@@ -541,23 +565,78 @@ class LCDService:
         """Get list of all available mood names."""
         return Mood.get_all_moods()
 
-    def show_text(
-        self, text: str, position: Optional[Tuple[int, int]] = None, font_size: int = 20
-    ) -> None:
-        """
-        Display text on the LCD.
+    def show_shutdown_screen(self) -> None:
+        """A farewell screen: large BYE, one-line "Safe to unplug" beneath.
 
-        Args:
-            text: Text to display
-            position: (x, y) position or None for center
-            font_size: Font size in pixels
+        The panel keeps this frame after the board halts, so it is the last
+        instruction the teacher sees before pulling the cable.
         """
         if not self._device:
             logger.warning("LCD not initialized")
             return
 
         try:
-            # Pause animation while displaying text
+            if self._animation_running and not self._animation_paused:
+                self.pause_face_animation()
+
+            img = Image.new("RGB", (self._width, self._height), "black")
+            draw = ImageDraw.Draw(img)
+            margin = 10
+            max_width = self._width - margin * 2
+
+            big_font, _ = self._fit_text_lines(
+                draw, ["BYE"], max_width, int(self._height * 0.52)
+            )
+            big_box = draw.textbbox((0, 0), "BYE", font=big_font)
+
+            sub_font, _ = self._fit_text_lines(
+                draw, ["Safe to unplug"], max_width, int(self._height * 0.28)
+            )
+            sub_box = draw.textbbox((0, 0), "Safe to unplug", font=sub_font)
+
+            big_h = big_box[3] - big_box[1]
+            sub_h = sub_box[3] - sub_box[1]
+            gap = 14
+            y = (self._height - (big_h + gap + sub_h)) // 2
+
+            draw.text(
+                ((self._width - (big_box[2] - big_box[0])) // 2 - big_box[0], y - big_box[1]),
+                "BYE",
+                font=big_font,
+                fill="white",
+            )
+            y += big_h + gap
+            draw.text(
+                ((self._width - (sub_box[2] - sub_box[0])) // 2 - sub_box[0], y - sub_box[1]),
+                "Safe to unplug",
+                font=sub_font,
+                fill="white",
+            )
+
+            self._device.image(img)
+            logger.info("Shutdown screen displayed: BYE / Safe to unplug")
+
+        except Exception as e:
+            logger.error(f"Failed to display shutdown screen: {e}")
+
+    def show_text(
+        self,
+        text: str,
+        position: Optional[Tuple[int, int]] = None,
+        font_size: Optional[int] = None,
+    ) -> None:
+        """Display text as large as the panel allows.
+
+        A teacher uses this to hold up a letter or a word to the class, so the
+        text is not a status line: the largest font that keeps the whole string
+        inside the screen is chosen, then centred. ``font_size`` overrides the
+        automatic fit when an exact size is wanted.
+        """
+        if not self._device:
+            logger.warning("LCD not initialized")
+            return
+
+        try:
             was_running = self._animation_running and not self._animation_paused
             if was_running:
                 self.pause_face_animation()
@@ -565,26 +644,96 @@ class LCDService:
             img = Image.new("RGB", (self._width, self._height), "black")
             draw = ImageDraw.Draw(img)
 
-            # Calculate text position
+            margin = 8
+            max_width = self._width - margin * 2
+            max_height = self._height - margin * 2
+
+            if font_size:
+                lines = [text]
+                font = _text_font(max(1, int(font_size)))
+                boxes = [draw.textbbox((0, 0), text, font=font)]
+            else:
+                lines = [text]
+                font, boxes = self._fit_text_lines(
+                    draw, lines, max_width, max_height
+                )
+                # A short phrase reads much larger on two lines; single words
+                # and letters are unaffected because they do not split.
+                wrapped = self._balanced_lines(text)
+                if len(wrapped) > 1:
+                    wide_font, wide_boxes = self._fit_text_lines(
+                        draw, wrapped, max_width, max_height
+                    )
+                    if wide_font.size > font.size:
+                        lines, font, boxes = wrapped, wide_font, wide_boxes
+
+            gap = 8
+            heights = [box[3] - box[1] for box in boxes]
+            block_height = sum(heights) + gap * (len(lines) - 1)
+
             if position is None:
-                # Center text
-                bbox = draw.textbbox((0, 0), text)
-                text_width = bbox[2] - bbox[0]
-                text_height = bbox[3] - bbox[1]
-                x = (self._width - text_width) // 2
-                y = (self._height - text_height) // 2
+                y = (self._height - block_height) // 2
+                for line, box, height in zip(lines, boxes, heights):
+                    width = box[2] - box[0]
+                    x = (self._width - width) // 2 - box[0]
+                    draw.text((x, y - box[1]), line, font=font, fill="white")
+                    y += height + gap
             else:
                 x, y = position
+                for line, box, height in zip(lines, boxes, heights):
+                    draw.text((x - box[0], y - box[1]), line, font=font, fill="white")
+                    y += height + gap
 
-            draw.text((x, y), text, fill="white")
             self._device.image(img)
-            logger.debug(f"Text displayed: {text}")
-
-            # Keep animation paused - user must click "Show Smiley" to resume
-            # Don't automatically resume
+            logger.info(
+                f"Text displayed at {getattr(font, 'size', '?')}px: {text!r}"
+            )
 
         except Exception as e:
             logger.error(f"Failed to display text: {e}")
+
+    @staticmethod
+    def _balanced_lines(text: str):
+        """Split a phrase into two lines of similar length at word boundaries."""
+        words = text.split()
+        if len(words) < 2:
+            return [text]
+
+        best = None
+        for index in range(1, len(words)):
+            first = " ".join(words[:index])
+            second = " ".join(words[index:])
+            score = abs(len(first) - len(second))
+            if best is None or score < best[0]:
+                best = (score, [first, second])
+        return best[1]
+
+    @staticmethod
+    def _fit_text_lines(draw, lines, max_width: int, max_height: int):
+        """Largest font whose line block fits; returns (font, line bboxes)."""
+        gap = 8
+        low, high = 6, max(24, max_height * 2)
+        best = None
+
+        while low <= high:
+            middle = (low + high) // 2
+            font = _text_font(middle)
+            boxes = [draw.textbbox((0, 0), line, font=font) for line in lines]
+            width = max(box[2] - box[0] for box in boxes)
+            height = sum(box[3] - box[1] for box in boxes) + gap * (len(lines) - 1)
+            if width <= max_width and height <= max_height:
+                best = (font, boxes)
+                low = middle + 1
+            else:
+                high = middle - 1
+
+        if best is None:
+            font = _text_font(6)
+            best = (
+                font,
+                [draw.textbbox((0, 0), line, font=font) for line in lines],
+            )
+        return best
 
     def clear_screen(self) -> None:
         """Clear the LCD screen (fill with black)."""

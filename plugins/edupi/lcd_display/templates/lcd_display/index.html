@@ -45,25 +45,6 @@
     </div>
   </div>
 
-  <!-- Display Info Card -->
-  <div class="card bg-base-100 shadow-xl mb-6">
-    <div class="card-body">
-      <h2 class="card-title">{% trans "Display Information" %}</h2>
-      <div class="grid grid-cols-2 gap-4 mt-4">
-        <div class="stat bg-base-200 rounded-lg p-4">
-          <div class="stat-title">{% trans "Resolution" %}</div>
-          <div class="stat-value text-2xl">{{ resolution.0 }}x{{ resolution.1 }}</div>
-          <div class="stat-desc">{% trans "pixels" %}</div>
-        </div>
-        <div class="stat bg-base-200 rounded-lg p-4">
-          <div class="stat-title">{% trans "Display Type" %}</div>
-          <div class="stat-value text-2xl">ILI9341</div>
-          <div class="stat-desc">{% trans "SPI TFT LCD" %}</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- Control Buttons -->
   <div class="card bg-base-100 shadow-xl mb-6">
     <div class="card-body">
@@ -211,6 +192,25 @@
           </button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Display Info Card -->
+  <div class="card bg-base-100 shadow-xl mb-6">
+    <div class="card-body">
+      <h2 class="card-title">{% trans "Display Information" %}</h2>
+      <div class="grid grid-cols-2 gap-4 mt-4">
+        <div class="stat bg-base-200 rounded-lg p-4">
+          <div class="stat-title">{% trans "Resolution" %}</div>
+          <div class="stat-value text-2xl">{{ resolution.0 }}x{{ resolution.1 }}</div>
+          <div class="stat-desc">{% trans "pixels" %}</div>
+        </div>
+        <div class="stat bg-base-200 rounded-lg p-4">
+          <div class="stat-title">{% trans "Display Type" %}</div>
+          <div class="stat-value text-2xl">ILI9341</div>
+          <div class="stat-desc">{% trans "SPI TFT LCD" %}</div>
+        </div>
+      </div>
     </div>
   </div>
 </div>

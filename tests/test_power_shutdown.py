@@ -401,3 +401,26 @@ def test_an_invalid_rule_is_refused_before_it_is_installed(tmp_path):
     assert "syntax error" in out, "visudo's own message must reach the log"
     assert not sudoers.exists(), "the rule was installed anyway"
     assert "0440" not in log.read_text(encoding="utf-8")
+
+
+@pytest.mark.django_db
+def test_the_shutdown_screen_is_drawn_before_the_halt(client):
+    from plugins.edupi.lcd_display import lcd_service as lcd_module
+
+    order = []
+    run, popen = fake_subprocess(order)
+
+    def draw():
+        order.append(("lcd",))
+
+    with mock.patch("core.edupi_core.views.subprocess.run", run), mock.patch(
+        "core.edupi_core.views.subprocess.Popen", popen
+    ), mock.patch.object(
+        lcd_module.lcd_service, "is_initialized", return_value=True
+    ), mock.patch.object(
+        lcd_module.lcd_service, "show_shutdown_screen", side_effect=draw
+    ):
+        resp = client.post("/power/shutdown/")
+
+    assert resp.status_code == 200
+    assert [entry[0] for entry in order] == ["check", "lcd", "halt"]

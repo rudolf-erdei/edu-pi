@@ -92,3 +92,116 @@ def test_the_current_mood_is_a_label_and_description_in_romanian(client):
     assert "Mood.HAPPY" not in page
     assert "Fericit" in page
     assert "Fericit - Robotul este vesel" in page
+
+
+def test_display_information_sits_after_the_display_settings():
+    from pathlib import Path
+
+    template = (
+        Path(__file__).resolve().parent.parent
+        / "plugins/edupi/lcd_display/templates/lcd_display/index.html"
+    ).read_text(encoding="utf-8")
+
+    assert template.index("Display Settings") < template.index("Display Information")
+
+
+class _FakeLcd:
+    def __init__(self):
+        self.last = None
+
+    def image(self, img):
+        self.last = img
+
+
+def _service_with_fake_lcd():
+    import importlib
+
+    lcd_service = importlib.import_module("plugins.edupi.lcd_display.lcd_service")
+    service = object.__new__(lcd_service.LCDService)
+    service._device = _FakeLcd()
+    service._width, service._height = 320, 240
+    service._animation_running = False
+    service._animation_paused = False
+    return service, lcd_service
+
+
+def _text_bbox(img):
+    return img.getbbox()
+
+
+def test_a_single_letter_fills_the_screen():
+    service, _ = _service_with_fake_lcd()
+
+    service.show_text("A")
+
+    left, top, right, bottom = _text_bbox(service._device.last)
+    assert right - left > 120
+    assert bottom - top > 150
+
+
+def test_a_word_uses_the_largest_size_that_fits():
+    service, _ = _service_with_fake_lcd()
+
+    service.show_text("poppy")
+
+    left, top, right, bottom = _text_bbox(service._device.last)
+    assert right - left > 250
+    assert bottom - top > 60
+
+
+def test_a_longer_word_is_shrunk_rather_than_clipped():
+    service, _ = _service_with_fake_lcd()
+
+    service.show_text("extraordinary")
+
+    image = service._device.last
+    left, top, right, bottom = image.getbbox()
+    assert 0 <= left and right <= 320 and 0 <= top and bottom <= 240
+
+
+def test_choosing_a_mood_resumes_an_animation_paused_by_text(monkeypatch):
+    import importlib
+
+    lcd_service = importlib.import_module("plugins.edupi.lcd_display.lcd_service")
+    service = object.__new__(lcd_service.LCDService)
+    service._is_initialized = True
+    service._mood_manager = lcd_service.MoodManager()
+    service._animation_running = True
+    service._animation_paused = True
+    drawn, resumed = [], []
+    monkeypatch.setattr(
+        service, "show_face_for_mood", lambda mood, face_variant=0: drawn.append(mood)
+    )
+    monkeypatch.setattr(service, "resume_face_animation", lambda: resumed.append(True))
+
+    service.set_mood(lcd_service.Mood.SAD)
+
+    assert drawn == [lcd_service.Mood.SAD]
+    assert resumed == [True]
+
+
+def test_a_short_phrase_wraps_to_two_lines_and_fills_the_height():
+    service, _ = _service_with_fake_lcd()
+
+    service.show_text("Safe to unplug")
+
+    left, top, right, bottom = service._device.last.getbbox()
+    assert bottom - top > 110
+
+
+def test_the_shutdown_screen_is_bye_plus_a_one_line_subtitle():
+    service, _ = _service_with_fake_lcd()
+
+    service.show_shutdown_screen()
+
+    img = service._device.last
+    assert img is not None
+    left, top, right, bottom = img.getbbox()
+    # Large BYE above, smaller one-line subtitle below: two separate ink bands.
+    rows = [
+        y for y in range(img.height) if any(
+            img.getpixel((x, y)) != (0, 0, 0) for x in range(img.width)
+        )
+    ]
+    bands = 1 + sum(1 for a, b in zip(rows, rows[1:]) if b - a > 1)
+    assert bands >= 2

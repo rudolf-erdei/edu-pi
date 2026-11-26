@@ -384,6 +384,23 @@ def power_helper_ready() -> tuple[bool, str]:
     )
 
 
+def show_shutdown_screen() -> None:
+    """Leave a safe-to-unplug frame on the LCD before the Pi halts.
+
+    The panel stays powered while the board is off, so the last image is what
+    a teacher reads before pulling the cable. The LCD plugin is optional: a
+    missing display or a dead SPI bus must never stop the shutdown itself.
+    """
+    try:
+        from plugins.edupi.lcd_display.lcd_service import lcd_service
+
+        if not lcd_service.is_initialized():
+            return
+        lcd_service.show_shutdown_screen()
+    except Exception as e:
+        logger.warning("Could not show the shutdown screen: %s", e)
+
+
 def power_shutdown(request: HttpRequest):
     """Safely power off the Raspberry Pi (the root-owned helper, root via the
     sudoers rule Tinko installs). Launched detached so daphne going down
@@ -404,6 +421,8 @@ def power_shutdown(request: HttpRequest):
         return JsonResponse(
             {"ok": False, "error": _("Could not start shutdown")}, status=500
         )
+
+    show_shutdown_screen()
 
     try:
         subprocess.Popen(

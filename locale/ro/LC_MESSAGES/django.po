@@ -722,3 +722,4 @@ msgstr "Deschide setările modulului"
 
 msgid "Upload a logo image (PNG, JPG). Will be resized to 400x400px max."
 msgstr "Încarcă o imagine de logo (PNG, JPG). Va fi redimensionată la maximum 400x400 px."
+

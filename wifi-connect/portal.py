@@ -86,6 +86,7 @@ PORTAL_TEXT = {
         "after_after": "on this phone.",
         "invalid": "Invalid input provided.",
         "wait_page_title": "Tinko is connecting",
+        "next_title": "What happens next",
         "wait_heading": "Trying",
         "works_title": "It works",
         "works_before": "Tinko-Setup disappears. Open",
@@ -114,6 +115,7 @@ PORTAL_TEXT = {
         "after_after": "pe acest telefon.",
         "invalid": "Date invalide.",
         "wait_page_title": "Tinko se conectează",
+        "next_title": "Ce se întâmplă în continuare",
         "wait_heading": "Se încearcă",
         "works_title": "Funcționează",
         "works_before": "Tinko-Setup dispare. Deschide",
@@ -894,7 +896,7 @@ WAIT_PAGE = """
     <div class="spinner" role="status" aria-label="{{ t.wait_page_title }}"></div>
 
     <section class="ticket">
-        <h2 id="wait-title">{{ t.works_title }}</h2>
+        <h2 id="wait-title">{{ t.next_title }}</h2>
         <ul class="outcomes">
             <li><strong>{{ t.works_title }}</strong>{{ t.works_before }} <span class="after">http://tinko.local</span> {{ t.works_after }}</li>
             <li><strong>{{ t.fails_title }}</strong>{{ t.fails_text }}</li>

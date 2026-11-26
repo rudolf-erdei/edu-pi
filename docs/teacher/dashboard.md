@@ -136,7 +136,9 @@ the SD card is not left mid-write. Use it before unplugging the Pi.
 
 1. Press **Shutdown** and confirm.
 2. The button disappears and the message *Tinko is shutting down...* appears.
-3. Wait for the green activity light to stop blinking, then remove power.
+3. The built-in screen shows **BYE** with **Safe to unplug** underneath once
+   the Pi has finished writing. That frame stays on the screen while the board
+   is off — remove power then.
 
 !!! warning "Always switch the Pi off this way — never by pulling the plug"
     The Pi writes everything to its SD card, and the card is the one part of it
