@@ -710,3 +710,15 @@ msgstr "Salvați PIN-ul"
 
 msgid "Sign out of Settings"
 msgstr "Deconectați-vă din Setări"
+
+msgid "%(count)s old records were deleted."
+msgstr "%(count)s înregistrări vechi au fost șterse."
+
+msgid "Active Apps"
+msgstr "Aplicații active"
+
+msgid "Open plugin settings"
+msgstr "Deschide setările modulului"
+
+msgid "Upload a logo image (PNG, JPG). Will be resized to 400x400px max."
+msgstr "Încarcă o imagine de logo (PNG, JPG). Va fi redimensionată la maximum 400x400 px."

@@ -1,19 +1,33 @@
 """Views for LCD Display plugin."""
 
+import io
 import logging
 
 from django.contrib import messages
 from django.shortcuts import redirect, render
-from django.http import JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.views import View
 from django.views.generic import TemplateView
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy as _lazy
 
 from .forms import LCDConfigForm, ShowTextForm
 from .models import LCDConfig, DisplaySession
+from . import faces
 from .lcd_service import lcd_service
+from .mood import Mood
 
 logger = logging.getLogger(__name__)
+
+# Teacher-facing names for the moods, matching the buttons.
+MOOD_LABELS = {
+    "happy": _lazy("Happy"),
+    "neutral": _lazy("Neutral"),
+    "sad": _lazy("Sad"),
+    "angry": _lazy("Angry"),
+    "laughing": _lazy("Laughing"),
+    "concentrated": _lazy("Learning"),
+}
 
 
 class LCDDisplayView(TemplateView):
@@ -48,8 +62,12 @@ class LCDDisplayView(TemplateView):
         context["text_form"] = ShowTextForm()
 
         # Add mood information
-        context["current_mood"] = lcd_service.get_current_mood()
-        context["mood_description"] = lcd_service.get_mood_description()
+        current_mood = lcd_service.get_current_mood()
+        context["current_mood"] = current_mood.value
+        context["current_mood_display"] = MOOD_LABELS.get(
+            current_mood.value, current_mood.value
+        )
+        context["mood_description"] = str(lcd_service.get_mood_description())
         context["available_moods"] = lcd_service.get_available_moods()
         context["is_misbehaving"] = lcd_service.is_misbehaving()
 
@@ -301,6 +319,10 @@ class SetMoodView(View):
                             "success": True,
                             "message": _("Mood set to: %(mood)s") % {"mood": mood_desc},
                             "mood": current_mood.value,
+                            "mood_label": str(
+                                MOOD_LABELS.get(current_mood.value, current_mood.value)
+                            ),
+                            "description": str(mood_desc),
                             "is_misbehaving": lcd_service.is_misbehaving(),
                         }
                     )
@@ -332,6 +354,25 @@ class SetMoodView(View):
             )
 
 
+class FacePreviewView(View):
+    """PNG thumbnail of a mood face, for the teacher's mood buttons."""
+
+    THUMBNAIL = (160, 120)
+
+    def get(self, request, mood: str, variant: int):
+        if mood not in Mood.get_all_moods() or variant not in (0, 1):
+            raise Http404("Unknown face")
+
+        image = faces.render_face(mood, variant, size=self.THUMBNAIL)
+        buffer = io.BytesIO()
+        image.save(buffer, format="PNG")
+
+        response = HttpResponse(buffer.getvalue(), content_type="image/png")
+        # Faces change only when the code does; let the browser keep them.
+        response["Cache-Control"] = "public, max-age=300"
+        return response
+
+
 class GetMoodView(View):
     """API view to get current mood status."""
 
@@ -344,7 +385,10 @@ class GetMoodView(View):
                     {
                         "success": True,
                         "mood": current_mood.value,
-                        "description": lcd_service.get_mood_description(),
+                        "mood_label": str(
+                            MOOD_LABELS.get(current_mood.value, current_mood.value)
+                        ),
+                        "description": str(lcd_service.get_mood_description()),
                         "is_misbehaving": lcd_service.is_misbehaving(),
                         "available_moods": lcd_service.get_available_moods(),
                     }

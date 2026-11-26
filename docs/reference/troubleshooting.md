@@ -426,11 +426,12 @@ sudo systemctl restart dnsmasq
 7. **Manual fallback:** If the captive portal popup doesn't appear, open a browser and navigate to `http://10.42.0.1`
 
    Phones with **Private DNS / DNS-over-HTTPS** bypass the hotspot's
-   wildcard DNS entirely, so typing any site name never reaches the Pi. The
-   portal log then shows only direct hits from the phone's `10.42.0.x`
-   address. Turning Private DNS off, or using `http://10.42.0.1/` directly,
-   is the fix. On the field Pi (2026-11-26) this was the only reason the
-   popup did not appear.
+   wildcard DNS. Since 2026-11-26 setup mode also installs an nftables rule
+   that redirects **every HTTP (port 80) packet from wlan0** to the portal,
+   whatever address the phone resolved, so the OS connectivity probe still
+   lands on Tinko. Verify it with `sudo nft list table ip tinko_captive`.
+   A phone whose probe is HTTPS-only can still skip the popup;
+   `http://10.42.0.1/` always works.
 
 ### dnsmasq fails to start
 

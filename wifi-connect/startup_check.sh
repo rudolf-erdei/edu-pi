@@ -21,7 +21,13 @@ HOTSPOT_SSID="Tinko-Setup"
 HOTSPOT_PASSWORD="tinko1234"
 HOTSPOT_IP="10.42.0.1"
 
-INTERNET_URL="https://github.com"
+# Own nftables table for the HTTP capture. Named so teardown can delete
+# exactly this and never NetworkManager's shared-mode tables.
+CAPTIVE_TABLE="tinko_captive"
+
+# Overridable so the offline branch can be tested at boot without touching
+# the real network: point it at a dead local port via a systemd drop-in.
+INTERNET_URL="${INTERNET_URL:-https://github.com}"
 CURL_TIMEOUT=4
 INTERNET_RETRIES=6
 INTERNET_RETRY_SLEEP=7
@@ -95,6 +101,25 @@ wait_for_hotspot() {
 }
 
 # --- setup-mode steps ------------------------------------------------------
+
+enable_captive_redirect() {
+    # DNS hijacking only reaches clients that use the hotspot's resolver.
+    # Phones on Private DNS / DoH resolve names themselves and go straight to
+    # the real IP, so their OS connectivity probe never sees the portal.
+    # Redirecting every HTTP packet from wlan0 to the local portal captures
+    # that probe whatever the destination address it resolved to.
+    nft list table ip "$CAPTIVE_TABLE" >/dev/null 2>&1 && return 0
+
+    nft add table ip "$CAPTIVE_TABLE" || return 1
+    nft "add chain ip $CAPTIVE_TABLE prerouting { type nat hook prerouting priority dstnat; policy accept; }" || return 1
+    nft add rule ip "$CAPTIVE_TABLE" prerouting iifname "wlan0" tcp dport 80 redirect to :80 || return 1
+    log "HTTP capture active for hotspot clients (works with DoH / Private DNS)"
+}
+
+disable_captive_redirect() {
+    nft delete table ip "$CAPTIVE_TABLE" 2>/dev/null && log "HTTP capture removed"
+}
+
 
 ensure_system_configs() {
     # Idempotent: the pieces that stop NM's own dnsmasq taking :53 and stop
@@ -244,6 +269,7 @@ run_setup_mode() {
     start_hotspot || return 1
     start_dnsmasq || log "WARNING: continuing without DNS redirection (manual http://10.42.0.1 still works)"
     start_portal || return 1
+    enable_captive_redirect || log "WARNING: continuing without HTTP capture (DoH phones may not see the portal)"
 
     local PORTAL_PID
     PORTAL_PID=$(cat /run/tinko-portal.pid 2>/dev/null || echo "")
@@ -255,6 +281,7 @@ run_setup_mode() {
             kill "$PORTAL_PID" 2>/dev/null
             rm -f /run/tinko-portal.pid
             systemctl stop dnsmasq 2>/dev/null || true
+            disable_captive_redirect
             # Free the radio so NM can reconnect any saved network.
             nmcli connection down "${HOTSPOT_SSID}" 2>/dev/null || true
             log "Setup mode torn down. Django will start on port 80."
@@ -267,6 +294,7 @@ run_setup_mode() {
     # Portal exited by itself = successful WiFi handoff (wifi_worker killed it).
     log "Flask portal exited after ${ELAPSED}s — WiFi likely configured"
     rm -f /run/tinko-portal.pid
+    disable_captive_redirect
     # Belt & braces: the wildcard dnsmasq must not survive a successful handoff.
     if ! wlan0_has_realtime_connection; then
         log "No real connection on wlan0 — stopping dnsmasq"

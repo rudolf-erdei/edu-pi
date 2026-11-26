@@ -201,3 +201,21 @@ msgstr ""
 
 msgid "pixels"
 msgstr "pixeli"
+
+msgid "Happy - Robot is cheerful and smiling"
+msgstr "Fericit - Robotul este vesel și zâmbește"
+
+msgid "Neutral - Robot has a straight face"
+msgstr "Neutru - Robotul are o față serioasă"
+
+msgid "Sad - Robot is feeling down"
+msgstr "Trist - Robotul este supărat"
+
+msgid "Angry - Robot is upset"
+msgstr "Furios - Robotul este nervos"
+
+msgid "Laughing - Robot is having fun"
+msgstr "Râde - Robotul se distrează"
+
+msgid "Concentrated - Robot is focused on learning"
+msgstr "Concentrat - Robotul este atent la învățare"

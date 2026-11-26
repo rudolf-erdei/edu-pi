@@ -13,4 +13,9 @@ urlpatterns = [
     path("api/set-backlight/", views.SetBacklightView.as_view(), name="set_backlight"),
     path("api/set-mood/", views.SetMoodView.as_view(), name="set_mood"),
     path("api/get-mood/", views.GetMoodView.as_view(), name="get_mood"),
+    path(
+        "api/face/<str:mood>/<int:variant>/",
+        views.FacePreviewView.as_view(),
+        name="face_preview",
+    ),
 ]

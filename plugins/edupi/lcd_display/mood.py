@@ -7,6 +7,8 @@ Each mood has 2 face variations that alternate (5s + 2s).
 from enum import Enum
 from typing import Callable, List, Tuple
 
+from django.utils.translation import gettext_lazy as _
+
 
 class Mood(Enum):
     """Robot mood states with their face expressions."""
@@ -31,12 +33,12 @@ class Mood(Enum):
     def get_description(self) -> str:
         """Get human-readable description of the mood."""
         descriptions = {
-            Mood.HAPPY: "Happy - Robot is cheerful and smiling",
-            Mood.NEUTRAL: "Neutral - Robot has a straight face",
-            Mood.SAD: "Sad - Robot is feeling down",
-            Mood.ANGRY: "Angry - Robot is upset",
-            Mood.LAUGHING: "Laughing - Robot is having fun",
-            Mood.CONCENTRATED: "Concentrated - Robot is focused on learning",
+            Mood.HAPPY: _("Happy - Robot is cheerful and smiling"),
+            Mood.NEUTRAL: _("Neutral - Robot has a straight face"),
+            Mood.SAD: _("Sad - Robot is feeling down"),
+            Mood.ANGRY: _("Angry - Robot is upset"),
+            Mood.LAUGHING: _("Laughing - Robot is having fun"),
+            Mood.CONCENTRATED: _("Concentrated - Robot is focused on learning"),
         }
         return descriptions.get(self, "Unknown mood")
 

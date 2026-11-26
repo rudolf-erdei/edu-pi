@@ -41,8 +41,10 @@ Still open:
   WiFi is the real classroom failure and has not been run.
 - **Internet through the hotspot** (NetworkManager shared-mode NAT) was not
   exercised; the portal is served locally.
-- Phones with Private DNS/DoH skip the wildcard DNS, so the popup may not
-  appear. `http://10.42.0.1/` works; documented in troubleshooting.
+- Phones with Private DNS/DoH skip the wildcard DNS. Solved 2026-11-26 with
+  an nftables rule that redirects all HTTP from wlan0 to the portal
+  (`tinko_captive` table); field-verified present in setup mode. An
+  HTTPS-only probe can still skip the popup; `http://10.42.0.1/` works.
 ## Known-inherent — single-radio wildcard DNS
 
 `address=/#/10.42.0.1` breaks the Pi's own DNS while dnsmasq runs. Inherent to

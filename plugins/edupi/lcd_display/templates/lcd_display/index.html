@@ -3,6 +3,26 @@
 
 {% block title %}{% trans "LCD Display" %} - Tinko{% endblock %}
 
+
+<style>
+  .face-swap { position: relative; display: block; width: 4.25rem; height: 3.2rem; }
+  .face-swap img {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+    transition: opacity .15s ease;
+  }
+  .face-swap .alt { opacity: 0; }
+  .face-btn:hover .face-swap .main,
+  .face-btn:focus-visible .face-swap .main { opacity: 0; }
+  .face-btn:hover .face-swap .alt,
+  .face-btn:focus-visible .face-swap .alt { opacity: 1; }
+  @keyframes face-main { 0%, 71% { opacity: 1; } 71.01%, 100% { opacity: 0; } }
+  @keyframes face-alt { 0%, 71% { opacity: 0; } 71.01%, 100% { opacity: 1; } }
+  .face-btn.btn-active .face-swap .main { animation: face-main 7s steps(1, end) infinite; }
+  .face-btn.btn-active .face-swap .alt { animation: face-alt 7s steps(1, end) infinite; }
+  @media (prefers-reduced-motion: reduce) {
+    .face-swap img { transition: none; animation: none !important; }
+  }
+</style>
 {% block content %}
 <div class="container mx-auto px-4 py-8">
   <!-- Header -->
@@ -66,40 +86,64 @@
     <div class="card-body">
       <h2 class="card-title">{% trans "Robot Mood" %}</h2>
       <p class="text-base-content/60 mb-4">
-        {% trans "Current mood:" %} <span id="currentMood" class="font-bold">{{ current_mood }}</span>
-        <span class="text-sm text-base-content/50 ml-2">({{ mood_description }})</span>
+        {% trans "Current mood:" %} <span id="currentMood" class="font-bold">{{ current_mood_display }}</span>
+        <span id="currentMoodDescription" class="text-sm text-base-content/50 ml-2">({{ mood_description }})</span>
       </p>
       
       <div class="grid grid-cols-3 md:grid-cols-6 gap-3">
-        <button onclick="setMood('happy')" 
-                class="btn btn-outline btn-success {% if current_mood == 'happy' %}btn-active{% endif %}">
-          <span class="text-2xl">:)</span>
-          <span class="text-xs mt-1">{% trans "Happy" %}</span>
+        {% trans "Happy" as happy_label %}
+        {% trans "Neutral" as neutral_label %}
+        {% trans "Sad" as sad_label %}
+        {% trans "Angry" as angry_label %}
+        {% trans "Laughing" as laughing_label %}
+        {% trans "Learning" as learning_label %}
+        <button onclick="setMood('happy')"
+                class="btn btn-outline btn-success face-btn h-auto py-2 flex-col gap-1 {% if current_mood == 'happy' %}btn-active{% endif %}">
+          <span class="face-swap">
+            <img class="main" src="/plugins/edupi/lcd_display/api/face/happy/0/" alt="">
+            <img class="alt" src="/plugins/edupi/lcd_display/api/face/happy/1/" alt="">
+          </span>
+          <span class="text-xs">{{ happy_label }}</span>
         </button>
-        <button onclick="setMood('neutral')" 
-                class="btn btn-outline {% if current_mood == 'neutral' %}btn-active{% endif %}">
-          <span class="text-2xl">:|</span>
-          <span class="text-xs mt-1">{% trans "Neutral" %}</span>
+        <button onclick="setMood('neutral')"
+                class="btn btn-outline face-btn h-auto py-2 flex-col gap-1 {% if current_mood == 'neutral' %}btn-active{% endif %}">
+          <span class="face-swap">
+            <img class="main" src="/plugins/edupi/lcd_display/api/face/neutral/0/" alt="">
+            <img class="alt" src="/plugins/edupi/lcd_display/api/face/neutral/1/" alt="">
+          </span>
+          <span class="text-xs">{{ neutral_label }}</span>
         </button>
-        <button onclick="setMood('sad')" 
-                class="btn btn-outline btn-info {% if current_mood == 'sad' %}btn-active{% endif %}">
-          <span class="text-2xl">:(</span>
-          <span class="text-xs mt-1">{% trans "Sad" %}</span>
+        <button onclick="setMood('sad')"
+                class="btn btn-outline btn-info face-btn h-auto py-2 flex-col gap-1 {% if current_mood == 'sad' %}btn-active{% endif %}">
+          <span class="face-swap">
+            <img class="main" src="/plugins/edupi/lcd_display/api/face/sad/0/" alt="">
+            <img class="alt" src="/plugins/edupi/lcd_display/api/face/sad/1/" alt="">
+          </span>
+          <span class="text-xs">{{ sad_label }}</span>
         </button>
-        <button onclick="setMood('angry')" 
-                class="btn btn-outline btn-error {% if current_mood == 'angry' %}btn-active{% endif %}">
-          <span class="text-2xl">>:|</span>
-          <span class="text-xs mt-1">{% trans "Angry" %}</span>
+        <button onclick="setMood('angry')"
+                class="btn btn-outline btn-error face-btn h-auto py-2 flex-col gap-1 {% if current_mood == 'angry' %}btn-active{% endif %}">
+          <span class="face-swap">
+            <img class="main" src="/plugins/edupi/lcd_display/api/face/angry/0/" alt="">
+            <img class="alt" src="/plugins/edupi/lcd_display/api/face/angry/1/" alt="">
+          </span>
+          <span class="text-xs">{{ angry_label }}</span>
         </button>
-        <button onclick="setMood('laughing')" 
-                class="btn btn-outline btn-warning {% if current_mood == 'laughing' %}btn-active{% endif %}">
-          <span class="text-2xl">:D</span>
-          <span class="text-xs mt-1">{% trans "Laughing" %}</span>
+        <button onclick="setMood('laughing')"
+                class="btn btn-outline btn-warning face-btn h-auto py-2 flex-col gap-1 {% if current_mood == 'laughing' %}btn-active{% endif %}">
+          <span class="face-swap">
+            <img class="main" src="/plugins/edupi/lcd_display/api/face/laughing/0/" alt="">
+            <img class="alt" src="/plugins/edupi/lcd_display/api/face/laughing/1/" alt="">
+          </span>
+          <span class="text-xs">{{ laughing_label }}</span>
         </button>
-        <button onclick="setMood('concentrated')" 
-                class="btn btn-outline btn-primary {% if current_mood == 'concentrated' %}btn-active{% endif %}">
-          <span class="text-2xl">:?</span>
-          <span class="text-xs mt-1">{% trans "Learning" %}</span>
+        <button onclick="setMood('concentrated')"
+                class="btn btn-outline btn-primary face-btn h-auto py-2 flex-col gap-1 {% if current_mood == 'concentrated' %}btn-active{% endif %}">
+          <span class="face-swap">
+            <img class="main" src="/plugins/edupi/lcd_display/api/face/concentrated/0/" alt="">
+            <img class="alt" src="/plugins/edupi/lcd_display/api/face/concentrated/1/" alt="">
+          </span>
+          <span class="text-xs">{{ learning_label }}</span>
         </button>
       </div>
       
@@ -279,7 +323,9 @@
       if (data.success) {
         showToast(data.message);
         // Update the displayed mood text
-        document.getElementById('currentMood').textContent = data.mood;
+        document.getElementById('currentMood').textContent = data.mood_label || data.mood;
+        const desc = document.getElementById('currentMoodDescription');
+        if (desc && data.description) { desc.textContent = '(' + data.description + ')'; }
         // Reload page after a short delay to update active state
         setTimeout(() => location.reload(), 1500);
       } else {

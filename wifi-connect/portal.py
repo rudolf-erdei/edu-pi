@@ -63,6 +63,73 @@ PORTAL_URL = "http://10.42.0.1"
 DEFAULT_HOTSPOT_SSID = "Tinko-Setup"
 DEFAULT_HOTSPOT_PASSWORD = "tinko1234"
 
+# The portal is the first thing a teacher sees, often before any language
+# setting exists. It follows the phone's Accept-Language: Romanian when the
+# browser asks for it, English otherwise.
+PORTAL_TEXT = {
+    "en": {
+        "page_title": "Set up Tinko",
+        "headline": "Give Tinko a network",
+        "lede": "Tinko is running its own setup network. Add your school Wi-Fi and Tinko will restart on it.",
+        "ticket_title": "Join this network first",
+        "network": "Network",
+        "password": "Password",
+        "setup_page": "Setup page",
+        "ticket_note": "Your phone may say this network has no internet. That is expected: this page is served by Tinko.",
+        "wifi_name": "Wi-Fi name",
+        "wifi_placeholder": "School network",
+        "wifi_hint": "Type the exact name. Scanning is off while Tinko is the hotspot.",
+        "wifi_password": "Wi-Fi password",
+        "password_placeholder": "Network password",
+        "connect": "Connect Tinko",
+        "after_before": "When it connects, open",
+        "after_after": "on this phone.",
+        "invalid": "Invalid input provided.",
+        "wait_page_title": "Tinko is connecting",
+        "wait_heading": "Trying",
+        "works_title": "It works",
+        "works_before": "Tinko-Setup disappears. Open",
+        "works_after": "in this browser.",
+        "fails_title": "It does not",
+        "fails_text": "Tinko-Setup returns in about 20 seconds. Reconnect and check the password.",
+        "wait_note_before": "This page is at",
+        "wait_note_after": "if you need it again.",
+    },
+    "ro": {
+        "page_title": "Configurarea Tinko",
+        "headline": "Oferă-i lui Tinko o rețea",
+        "lede": "Tinko rulează propria rețea de configurare. Adaugă Wi-Fi-ul școlii și Tinko va reporni pe el.",
+        "ticket_title": "Conectează-te mai întâi la această rețea",
+        "network": "Rețea",
+        "password": "Parolă",
+        "setup_page": "Pagina de configurare",
+        "ticket_note": "Telefonul poate spune că rețeaua nu are internet. Este normal: această pagină este servită de Tinko.",
+        "wifi_name": "Numele rețelei Wi-Fi",
+        "wifi_placeholder": "Rețeaua școlii",
+        "wifi_hint": "Scrie numele exact. Scanarea este oprită cât timp Tinko este hotspot.",
+        "wifi_password": "Parola Wi-Fi",
+        "password_placeholder": "Parola rețelei",
+        "connect": "Conectează Tinko",
+        "after_before": "Când se conectează, deschide",
+        "after_after": "pe acest telefon.",
+        "invalid": "Date invalide.",
+        "wait_page_title": "Tinko se conectează",
+        "wait_heading": "Se încearcă",
+        "works_title": "Funcționează",
+        "works_before": "Tinko-Setup dispare. Deschide",
+        "works_after": "în acest browser.",
+        "fails_title": "Nu funcționează",
+        "fails_text": "Tinko-Setup revine în aproximativ 20 de secunde. Reconectează-te și verifică parola.",
+        "wait_note_before": "Această pagină este la",
+        "wait_note_after": "dacă ai nevoie din nou.",
+    },
+}
+
+
+def _portal_text(request) -> dict:
+    language = request.accept_languages.best_match(["ro", "en"]) or "en"
+    return PORTAL_TEXT[language]
+
 
 def _hotspot_ssid() -> str:
     return os.environ.get("HOTSPOT_SSID", DEFAULT_HOTSPOT_SSID)
@@ -742,12 +809,12 @@ FACE_SVG = """<svg class="face" viewBox="0 0 48 48" aria-hidden="true">
 
 HTML_FORM = """
 <!doctype html>
-<html lang="en">
+<html lang="{{ language }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1e4425">
-<title>Set up Tinko</title>
+<title>{{ t.page_title }}</title>
 {{ portal_style|safe }}
 </head>
 <body>
@@ -760,34 +827,34 @@ HTML_FORM = """
         </div>
     </header>
 
-    <h1>Give Tinko a network</h1>
-    <p class="lede">Tinko is running its own setup network. Add your school Wi-Fi and Tinko will restart on it.</p>
+    <h1>{{ t.headline }}</h1>
+    <p class="lede">{{ t.lede }}</p>
 
     <section class="ticket" aria-labelledby="ticket-title">
-        <h2 id="ticket-title">Join this network first</h2>
+        <h2 id="ticket-title">{{ t.ticket_title }}</h2>
         <dl class="facts">
-            <div class="fact"><dt>Network</dt><dd>{{ hotspot_ssid }}</dd></div>
-            <div class="fact"><dt>Password</dt><dd>{{ hotspot_password }}</dd></div>
-            <div class="fact"><dt>Setup page</dt><dd><a href="{{ portal_url }}">{{ portal_url }}</a></dd></div>
+            <div class="fact"><dt>{{ t.network }}</dt><dd>{{ hotspot_ssid }}</dd></div>
+            <div class="fact"><dt>{{ t.password }}</dt><dd>{{ hotspot_password }}</dd></div>
+            <div class="fact"><dt>{{ t.setup_page }}</dt><dd><a href="{{ portal_url }}">{{ portal_url }}</a></dd></div>
         </dl>
-        <p class="ticket-note">Your phone may say this network has no internet. That is expected: this page is served by Tinko.</p>
+        <p class="ticket-note">{{ t.ticket_note }}</p>
     </section>
 
     <form class="card" method="post" action="/connect">
         {% if error %}<p class="alert" role="alert">{{ error }}</p>{% endif %}
         <label class="field">
-            <span>Wi-Fi name</span>
-            <input list="network-list" type="text" name="ssid" placeholder="School network"
+            <span>{{ t.wifi_name }}</span>
+            <input list="network-list" type="text" name="ssid" placeholder="{{ t.wifi_placeholder }}"
                    required autocomplete="off" autocapitalize="none" spellcheck="false">
-            <small>Type the exact name. Scanning is off while Tinko is the hotspot.</small>
+            <small>{{ t.wifi_hint }}</small>
         </label>
         <label class="field">
-            <span>Wi-Fi password</span>
-            <input type="password" name="password" placeholder="Network password"
+            <span>{{ t.wifi_password }}</span>
+            <input type="password" name="password" placeholder="{{ t.password_placeholder }}"
                    required autocomplete="current-password">
         </label>
-        <button class="submit" type="submit">Connect Tinko</button>
-        <p class="hint">When it connects, open <span class="after">http://tinko.local</span> on this phone.</p>
+        <button class="submit" type="submit">{{ t.connect }}</button>
+        <p class="hint">{{ t.after_before }} <span class="after">http://tinko.local</span> {{ t.after_after }}</p>
     </form>
 
     {% if ssids %}
@@ -805,12 +872,12 @@ HTML_FORM = """
 
 WAIT_PAGE = """
 <!doctype html>
-<html lang="en">
+<html lang="{{ language }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1e4425">
-<title>Tinko is connecting</title>
+<title>{{ t.wait_page_title }}</title>
 {{ portal_style|safe }}
 </head>
 <body>
@@ -823,21 +890,22 @@ WAIT_PAGE = """
         </div>
     </header>
 
-    <h1>Trying {{ ssid }}</h1>
-    <div class="spinner" role="status" aria-label="Connecting"></div>
+    <h1>{{ t.wait_heading }} {{ ssid }}</h1>
+    <div class="spinner" role="status" aria-label="{{ t.wait_page_title }}"></div>
 
     <section class="ticket">
-        <h2>What happens next</h2>
+        <h2 id="wait-title">{{ t.works_title }}</h2>
         <ul class="outcomes">
-            <li><strong>It works</strong>Tinko-Setup disappears. Open <span class="after">http://tinko.local</span> in this browser.</li>
-            <li><strong>It does not</strong>Tinko-Setup returns in about 20 seconds. Reconnect and check the password.</li>
+            <li><strong>{{ t.works_title }}</strong>{{ t.works_before }} <span class="after">http://tinko.local</span> {{ t.works_after }}</li>
+            <li><strong>{{ t.fails_title }}</strong>{{ t.fails_text }}</li>
         </ul>
-        <p class="ticket-note">This page is at {{ portal_url }} if you need it again.</p>
+        <p class="ticket-note">{{ t.wait_note_before }} {{ portal_url }} {{ t.wait_note_after }}</p>
     </section>
 </main>
 </body>
 </html>
 """
+
 
 # Captive portal detection URLs - redirect to the setup page.
 # These URLs are probed by OS-level connectivity checks (Android, Apple, Windows).
@@ -864,6 +932,8 @@ def index(path):
         hotspot_ssid=_hotspot_ssid(),
         hotspot_password=_hotspot_password(),
         portal_url=PORTAL_URL,
+        t=_portal_text(request),
+        language=request.accept_languages.best_match(["ro", "en"]) or "en",
     )
 
 @app.route('/connect', methods=['POST'])
@@ -882,7 +952,9 @@ def connect():
                 hotspot_ssid=_hotspot_ssid(),
                 hotspot_password=_hotspot_password(),
                 portal_url=PORTAL_URL,
-                error="Invalid input provided.",
+                t=_portal_text(request),
+                language=request.accept_languages.best_match(["ro", "en"]) or "en",
+                error=_portal_text(request)["invalid"],
             ),
             400,
         )
@@ -899,6 +971,8 @@ def connect():
         portal_style=PORTAL_STYLE,
         face_svg=FACE_SVG,
         portal_url=PORTAL_URL,
+        t=_portal_text(request),
+        language=request.accept_languages.best_match(["ro", "en"]) or "en",
     )
 
 if __name__ == '__main__':

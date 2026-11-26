@@ -147,3 +147,86 @@ class TestPortalPages:
         assert resp.status_code == 200
         assert "SchoolWiFi" in body
         assert "http://10.42.0.1" in body
+
+
+def test_the_probe_url_can_be_overridden_for_an_offline_boot_test():
+    """Boot-time setup mode is otherwise only reachable by breaking the LAN."""
+    import tempfile
+
+    script = (REPO_ROOT / "wifi-connect" / "startup_check.sh").read_text(
+        encoding="utf-8"
+    ).rsplit('main "$@"', 1)[0]
+    env = {"PATH": "/usr/bin:/bin", "INTERNET_URL": "https://127.0.0.1:9/"}
+    with tempfile.NamedTemporaryFile(
+        "w", suffix=".sh", delete=False, encoding="utf-8"
+    ) as handle:
+        handle.write(script + '\nprintf "%s" "$INTERNET_URL"')
+        path = handle.name
+    done = subprocess.run(
+        ["bash", path], capture_output=True, text=True, timeout=20, env=env
+    )
+    assert done.stdout.endswith("https://127.0.0.1:9/"), done.stdout
+
+
+def _run_setup_functions(calls_path, commands):
+    """Source startup_check functions with a stubbed nft, then run commands."""
+    import tempfile
+
+    script = (REPO_ROOT / "wifi-connect" / "startup_check.sh").read_text(
+        encoding="utf-8"
+    ).rsplit('main "$@"', 1)[0]
+    harness = f'''#!/bin/bash
+nft() {{ printf 'nft %s\n' "$*" >> "{calls_path}"; case "$*" in "list table "*) return 1 ;; *) return 0 ;; esac; }}
+log() {{ :; }}
+{script}
+{commands}
+'''
+    with tempfile.NamedTemporaryFile(
+        "w", suffix=".sh", delete=False, encoding="utf-8"
+    ) as handle:
+        handle.write(harness)
+        path = handle.name
+    subprocess.run(["bash", path], capture_output=True, text=True, timeout=30)
+
+
+def test_hotspot_http_is_redirected_to_the_portal(tmp_path):
+    """DoH phones never ask the hotspot's DNS; their HTTP probe still leaves
+    wlan0, so redirect every port-80 packet from the hotspot to the portal."""
+    calls = tmp_path / "calls.txt"
+    _run_setup_functions(calls, "enable_captive_redirect")
+
+    lines = calls.read_text().splitlines()
+    assert any("add table ip tinko_captive" in line for line in lines), lines
+    assert any("chain ip tinko_captive prerouting" in line for line in lines), lines
+    rule = [line for line in lines if "add rule ip tinko_captive prerouting" in line]
+    assert rule, lines
+    assert "iifname" in rule[0] and "wlan0" in rule[0]
+    assert "tcp dport 80" in rule[0]
+    assert "redirect to :80" in rule[0]
+
+
+def test_the_redirect_is_removed_on_teardown(tmp_path):
+    calls = tmp_path / "calls.txt"
+    _run_setup_functions(calls, "disable_captive_redirect")
+
+    assert "nft delete table ip tinko_captive" in calls.read_text()
+
+
+def test_the_portal_follows_the_browser_language():
+    import importlib.util
+
+    path = REPO_ROOT / "wifi-connect" / "portal.py"
+    spec = importlib.util.spec_from_file_location("tinko_portal_ro", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.app.config["TESTING"] = True
+    flask_client = module.app.test_client()
+    with mock.patch.object(module, "get_available_ssids", return_value=[]):
+        resp = flask_client.get(
+            "/", headers={"Accept-Language": "ro-RO,ro;q=0.9,en;q=0.8"}
+        )
+
+    body = resp.data.decode()
+    assert "Oferă-i lui Tinko o rețea" in body
+    assert "Conectează Tinko" in body
+    assert 'lang="ro"' in body
