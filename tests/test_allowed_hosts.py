@@ -29,6 +29,28 @@ def test_local_names_include_the_hostname_and_mdns_domain():
     assert ".local" in names, "mDNS name (tinko.local) must be accepted"
 
 
+def test_every_interface_address_is_accepted():
+    """A cable and WiFi at once give Django two addresses; both must answer.
+
+    The UDP probe returns only the default-route interface. The field Pi now
+    has eth0 and wlan0 on the same LAN, and `tinko.local` over mDNS resolves
+    to the wlan0 one, which answered 400 DisallowedHost.
+    """
+    from types import SimpleNamespace
+
+    output = chr(10).join([
+        "2: eth0    inet 192.168.68.69/22 brd 192.168.71.255 scope global eth0",
+        "3: wlan0   inet 192.168.68.68/22 brd 192.168.71.255 scope global wlan0",
+    ]) + chr(10)
+    with mock.patch(
+        "config.settings.subprocess.run",
+        return_value=SimpleNamespace(stdout=output),
+    ):
+        names = local_host_names()
+
+    assert {"192.168.68.69", "192.168.68.68"} <= set(names)
+
+
 def test_no_route_is_not_fatal():
     """A Pi with no default route must still start, not fail on settings."""
     with mock.patch.object(socket, "socket", side_effect=OSError("no route")):

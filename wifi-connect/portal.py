@@ -428,7 +428,8 @@ def _in_hotspot_mode():
         conn = subprocess.check_output(
             ['nmcli', '-g', 'GENERAL.CONNECTION', 'device', 'show', 'wlan0'], text=True, timeout=5
         ).strip()
-        return state.startswith('connected') and conn == 'Tinko-Setup'
+        # nmcli -g GENERAL.STATE prints "100 (connected)", not "connected".
+        return (state == 'connected' or state.endswith('(connected)')) and conn == 'Tinko-Setup'
     except Exception:
         return False
 

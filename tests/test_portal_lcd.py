@@ -299,3 +299,29 @@ def test_the_shipped_launcher_starts_the_portal_with_an_interpreter():
     )
 
     assert 'python3 "${SCRIPT_DIR}/portal.py"' in launcher
+
+
+class TestLcdShowsWhereToGo:
+    """The screen must give all three facts: network, password, address."""
+
+    def test_the_portal_url_is_drawn_with_the_credentials(self, portal, monkeypatch):
+        drawn = []
+        monkeypatch.setattr(
+            portal,
+            "_draw_centred",
+            lambda draw, text, y, font, fill: drawn.append(text),
+        )
+        monkeypatch.setattr(
+            portal,
+            "_draw_credential",
+            lambda draw, text, y, max_width: drawn.append(text),
+        )
+        portal._lcd_device = FakeLcd()
+
+        portal._show_wifi_on_lcd(
+            "Tinko-Setup", "tinko1234", "http://10.42.0.1"
+        )
+
+        assert "Tinko-Setup" in drawn
+        assert "tinko1234" in drawn
+        assert "http://10.42.0.1" in drawn

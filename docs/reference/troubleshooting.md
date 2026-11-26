@@ -269,7 +269,10 @@ done
 
 `200` for the hostname and for each current address is the expected result. If
 everything but `tinko.local` gives 400, the Pi is running code older than
-2026-09-27 — one update fixes it.
+2026-09-27 — one update fixes it. Since 2026-11-26 the list is built from
+**every** interface address, not only the default route, so a Pi with a cable
+and WiFi connected answers on both (before that, the WiFi address gave 400 and
+`tinko.local` over mDNS could resolve to it).
 
 **Solutions:**
 - **Update the Pi.** `ALLOWED_HOSTS` is then built from the machine, not from
@@ -421,6 +424,13 @@ sudo systemctl restart dnsmasq
 ```
 
 7. **Manual fallback:** If the captive portal popup doesn't appear, open a browser and navigate to `http://10.42.0.1`
+
+   Phones with **Private DNS / DNS-over-HTTPS** bypass the hotspot's
+   wildcard DNS entirely, so typing any site name never reaches the Pi. The
+   portal log then shows only direct hits from the phone's `10.42.0.x`
+   address. Turning Private DNS off, or using `http://10.42.0.1/` directly,
+   is the fix. On the field Pi (2026-11-26) this was the only reason the
+   popup did not appear.
 
 ### dnsmasq fails to start
 

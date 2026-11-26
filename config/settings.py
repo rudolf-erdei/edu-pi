@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/4.2/ref/settings/
 import logging
 import os
 import socket
+import subprocess
 import zoneinfo
 from pathlib import Path
 
@@ -71,6 +72,36 @@ SECRET_KEY = os.environ.get(
 DEBUG = os.environ.get("DEBUG", "True").lower() in ("true", "1", "t", "yes")
 
 
+def _interface_ipv4_addresses() -> set[str]:
+    """Every IPv4 address on this machine's interfaces.
+
+    A cable and WiFi can both be up on the same LAN, and mDNS may answer with
+    either. The UDP probe below sees only the default-route interface, so the
+    field Pi answered 400 DisallowedHost on its wlan0 address while eth0
+    worked. `ip -4 -o addr show` is present on the Pi; where it is not (a
+    developer's Windows box), the probe below still supplies one address.
+    """
+    addresses: set[str] = set()
+    try:
+        done = subprocess.run(
+            ["ip", "-4", "-o", "addr", "show"],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return addresses
+
+    for line in done.stdout.splitlines():
+        for token in line.split():
+            if token.count(".") == 3 and "/" in token:
+                address = token.split("/", 1)[0]
+                if not address.startswith("127."):
+                    addresses.add(address)
+    return addresses
+
+
 def local_host_names() -> list[str]:
     """Names this machine can be reached by right now, without being told them.
 
@@ -87,6 +118,7 @@ def local_host_names() -> list[str]:
     # of its subdomains", which covers the mDNS name (tinko.local) however the
     # hostname itself changes.
     names.add(".local")
+    names.update(_interface_ipv4_addresses())
 
     # The address of the interface that would carry traffic off the Pi. A UDP
     # connect sends no packets, so this needs no network and no DNS and nothing

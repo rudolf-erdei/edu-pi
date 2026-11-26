@@ -6,45 +6,43 @@ Re-checked against the field Pi 2026-09-26. Every open item says why it is still
 open and what would close it. PIN login shipped 2026-11-08; see
 `docs/teacher/settings.md` → Settings PIN.
 
-## Open — captive portal offline/setup branch has never run on hardware
+## Open — captive portal not yet exercised at boot with no cable
 
-The hotspot itself, NetworkManager shared-mode NAT, and the credential
-handoff/revert in `wifi_worker.sh` have never been exercised on the Pi.
-Bringing the hotspot up drops the only SSH link, so the branch must be tested
-where a failure cannot strand the device.
+**Field-tested 2026-11-26 over the Ethernet shortcut.** SSH on `eth0` kept the
+session alive while `wlan0` ran the hotspot. Proven on hardware:
 
-**Decision 2026-09-26: on-site only, for now.** No Ethernet cable is
-available. Two remote alternatives were considered and declined:
+- offline decision (probe blocked) → setup mode entered;
+- `Tinko-Setup` hotspot created, `10.42.0.1` assigned, SSID/password
+  `Tinko-Setup` / `tinko1234`;
+- dnsmasq bound to `10.42.0.1:53` and wildcard-answering;
+- Flask portal on `:80`, and all six captive-detection routes answer
+  `302 -> http://10.42.0.1/`;
+- wrong password → worker reverts: hotspot and dnsmasq restored in ~6 s;
+- correct password → profile kept in `/etc`, portal and dnsmasq stopped,
+  `wlan0` joined the real network, Django 200 on both addresses;
+- `ALLOWED_HOSTS` now covers every interface (eth0 and wlan0 both answered;
+  mDNS may hand out either).
 
-- **Ethernet shortcut.** Plug a cable into the Pi. `eth0` is free
-  (`NO-CARRIER` on the field Pi 4), so SSH rides the wire while wlan0 runs the
-  hotspot — the whole branch becomes testable remotely with no risk. Still the
-  best option the moment a cable is at hand.
-- **Virtual radio (`mac80211_hwsim`).** The module is present on the field Pi
-  (`/lib/modules/6.18.39+rpt-rpi-v8/.../mac80211_hwsim.ko.xz`, not loaded), so
-  two fake wifi radios could be created — build the AP on one, associate the
-  other as a real client — without touching wlan0. It would genuinely cover AP
-  creation, NM assigning 10.42.0.1, shared-mode nftables NAT, and a real client
-  association. Declined for now because it cannot run the shipped scripts
-  verbatim: `wlan0` is hardcoded throughout `startup_check.sh`, `portal.py` and
-  `/etc/dnsmasq.conf`, with no interface override.
+Two bugs were found and fixed by this test:
 
-Run it on-site:
+1. `nmcli -g GENERAL.STATE` returns `100 (connected)`, not `connected`. Both
+   `hotspot_is_up()` and `wlan0_has_realtime_connection()` compared
+   `connected*`, so the hotspot was up and setup mode still timed out before
+   dnsmasq or the portal started. `portal.py` had the same test.
+2. A **new** SSID used `nmcli dev wifi connect … password`, which created the
+   profile but failed activation with *"Secrets were required, but not
+   provided"*. While serving the hotspot the radio cannot scan. The worker now
+   creates the profile, writes `wpa-psk`/`psk`, then activates it.
 
-1. Put the Pi where its configured WiFi is unavailable (or disable the saved
-   network), reboot, then on another device:
-2. Join `Tinko-Setup` (pass `tinko1234`) → expect captive popup / page at
-   `http://10.42.0.1`.
-3. Enter real WiFi credentials → expect wait page, hotspot vanishes, Django
-   appears on `http://tinko.local`.
-4. Wrong password → expect hotspot + portal to come back in ~20s.
-5. Watch `sudo journalctl -u tinko-wifi -f` and `/var/log/tinko_wifi.log`.
+Still open:
 
-Already proven by the zero-risk `dummy0` test (method: see the
-`captive-portal-test-method` memory): wildcard DNS answers, all six
-captive-detection routes return `302 -> http://10.42.0.1/`, the form serves,
-and the SSID/password validators reject bad input.
-
+- **True boot-time path.** This test forced the offline decision by blocking
+  the probe; the Pi always had `eth0`. A reboot with no cable and no known
+  WiFi is the real classroom failure and has not been run.
+- **Internet through the hotspot** (NetworkManager shared-mode NAT) was not
+  exercised; the portal is served locally.
+- Phones with Private DNS/DoH skip the wildcard DNS, so the popup may not
+  appear. `http://10.42.0.1/` works; documented in troubleshooting.
 ## Known-inherent — single-radio wildcard DNS
 
 `address=/#/10.42.0.1` breaks the Pi's own DNS while dnsmasq runs. Inherent to

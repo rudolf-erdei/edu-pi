@@ -178,7 +178,7 @@ Environment="PATH=/home/YOURUSER/.local/bin:/usr/local/bin:/usr/bin:/bin"
 Environment="PYTHONPATH=/home/YOURUSER/edu-pi"
 Environment="DJANGO_SETTINGS_MODULE=config.settings"
 Environment="EDUPI_DEBUG=False"
-ExecStartPre=/home/YOURUSER/.local/bin/uv run python manage.py collectstatic --noinput
+ExecStartPre=/bin/sh -c 'rm -f /home/YOURUSER/edu-pi/staticfiles/staticfiles.json && exec /home/YOURUSER/.local/bin/uv run python manage.py collectstatic --noinput'
 ExecStart=/home/YOURUSER/.local/bin/uv run daphne -b 0.0.0.0 -p 80 \
   -e ssl:443:privateKey=/etc/tinko-portal/key.pem:certKey=/etc/tinko-portal/cert.pem \
   config.asgi:application

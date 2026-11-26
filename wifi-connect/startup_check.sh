@@ -60,16 +60,21 @@ internet_is_up() {
     return 1
 }
 
-wlan0_info() {
-    # Prints "STATE<CONNECTION" e.g. "connected<Tinko-Setup".
-    nmcli -g GENERAL.STATE,GENERAL.CONNECTION device show wlan0 2>/dev/null | tr '\n' '\t'
+nmcli_says_connected() {
+    # `nmcli -g GENERAL.STATE` prints "100 (connected)", not the "connected"
+    # that `nmcli device status` shows. Matching `connected*` therefore never
+    # matched: the hotspot came up, got 10.42.0.1, and setup mode still timed
+    # out before dnsmasq or the portal ever started (field Pi 2026-11-26).
+    # "disconnected" contains "connected" too, so match the full suffix.
+    [[ "$1" == "connected" || "$1" == *" (connected)" ]]
 }
 
 wlan0_has_realtime_connection() {
     # True when wlan0 is associated to a real network (not our hotspot).
-    local info
-    info=$(wlan0_info)
-    [[ "$info" == connected* && "$info" != *"${HOTSPOT_SSID}"* ]]
+    local state conn
+    state=$(nmcli -g GENERAL.STATE device show wlan0 2>/dev/null)
+    conn=$(nmcli -g GENERAL.CONNECTION device show wlan0 2>/dev/null)
+    nmcli_says_connected "$state" && [[ -n "$conn" && "$conn" != "$HOTSPOT_SSID" ]]
 }
 
 hotspot_is_up() {
@@ -77,7 +82,7 @@ hotspot_is_up() {
     state=$(nmcli -g GENERAL.STATE device show wlan0 2>/dev/null)
     conn=$(nmcli -g GENERAL.CONNECTION device show wlan0 2>/dev/null)
     ip=$(nmcli -g IP4.ADDRESS device show wlan0 2>/dev/null)
-    [[ "$state" == connected* && "$conn" == "${HOTSPOT_SSID}" && "$ip" == "${HOTSPOT_IP}/"* ]]
+    nmcli_says_connected "$state" && [[ "$conn" == "$HOTSPOT_SSID" && "$ip" == "${HOTSPOT_IP}/"* ]]
 }
 
 wait_for_hotspot() {

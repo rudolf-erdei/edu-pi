@@ -191,12 +191,16 @@ sleep 1
 CONNECTED=0
 
 if [[ -z "$PROFILE" ]]; then
-    # A network the Pi has never seen: this writes a profile of its own, on
-    # disk, and connects in one step.
-    if nmcli --wait 15 dev wifi connect "$SSID" password "$PASSWORD"; then
+    # `nmcli dev wifi connect` needs the network in scan results and races the
+    # secret against activation; while the radio serves the hotspot it cannot
+    # scan at all. Create the profile, write the PSK, then activate it.
+    PROFILE="$PERSISTENT_PROFILE"
+    log "Creating a profile for '$SSID' as '$PROFILE'"
+    if nmcli connection add type wifi ifname wlan0 con-name "$PROFILE" ssid "$SSID" >/dev/null 2>&1         && nmcli connection modify "$PROFILE"             wifi-sec.key-mgmt wpa-psk             wifi-sec.psk "$PASSWORD"             connection.autoconnect yes             connection.autoconnect-priority "$PERSISTENT_PRIORITY" >/dev/null 2>&1         && nmcli --wait 15 connection up "$PROFILE"; then
         CONNECTED=1
-        PROFILE="$(profiles_for_ssid | head -n 1)"
-        log "Connected to '$SSID' (new profile '${PROFILE:-unknown}')"
+        log "Connected to '$SSID' (new profile '$PROFILE')"
+    else
+        log "ERROR: could not create/activate '$PROFILE' for '$SSID'"
     fi
 else
     # A network the Pi already knows: try the password stored for it first, so
