@@ -53,6 +53,24 @@ CREDENTIAL_SIZES = (30, 26, 22, 18, 16, 14, 12, 11)
 #: Set in the environment before re-exec, so the portal can never re-exec twice.
 REEXEC_ENV_FLAG = "TINKO_PORTAL_REEXEC"
 
+# Written by wifi_worker.sh immediately before it sends SIGTERM.
+HANDOFF_FILE = os.environ.get("PORTAL_HANDOFF_FILE", "/run/tinko-portal.handoff")
+PID_FILE = "/run/tinko-portal.pid"
+
+# Where the portal is reachable while the hotspot is up. The LCD, the setup
+# page and the captive-detection redirect all quote this one value.
+PORTAL_URL = "http://10.42.0.1"
+DEFAULT_HOTSPOT_SSID = "Tinko-Setup"
+DEFAULT_HOTSPOT_PASSWORD = "tinko1234"
+
+
+def _hotspot_ssid() -> str:
+    return os.environ.get("HOTSPOT_SSID", DEFAULT_HOTSPOT_SSID)
+
+
+def _hotspot_password() -> str:
+    return os.environ.get("HOTSPOT_PASSWORD", DEFAULT_HOTSPOT_PASSWORD)
+
 #: Everything the portal needs from an interpreter: the LCD stack, and Flask to
 #: keep serving the setup page afterwards.
 REQUIRED_IMPORTS = ("board", "digitalio", "adafruit_rgb_display", "PIL", "flask")
@@ -324,11 +342,13 @@ def _draw_credential(draw, text: str, y: int, max_width: int) -> None:
         _draw_centred(draw, line, y + number * _line_height(font), font, "white")
 
 
-def _show_wifi_on_lcd(ssid, password):
-    """Display the hotspot name and password on the LCD screen.
+def _show_wifi_on_lcd(ssid, password, url=PORTAL_URL):
+    """Show the three facts a teacher needs on the built-in screen.
 
-    This is the whole point of the screen in setup mode: a teacher who has just
-    unboxed the Pi has no other way to learn what to connect their phone to.
+    Join this network, with this password, then open this address. The screen
+    is the only place an unboxed Pi can state all three without a working
+    network, so the address belongs in the credential block rather than a
+    sentence telling someone to "open a browser".
     """
     if not _lcd_device:
         return
@@ -338,24 +358,58 @@ def _show_wifi_on_lcd(ssid, password):
         draw = ImageDraw.Draw(img)
         max_width = _lcd_width - 28
 
-        _draw_centred(draw, "Tinko WiFi Setup", 12, _lcd_font(22), "white")
-        draw.line([(30, 46), (_lcd_width - 30, 46)], fill="gray", width=1)
+        _draw_centred(draw, "Tinko WiFi Setup", 10, _lcd_font(22), "white")
+        draw.line([(30, 42), (_lcd_width - 30, 42)], fill="gray", width=1)
 
-        _draw_centred(draw, "NETWORK", 58, _lcd_font(14), "gray")
-        _draw_credential(draw, ssid, 76, max_width)
+        _draw_centred(draw, "NETWORK", 54, _lcd_font(14), "gray")
+        _draw_credential(draw, ssid, 70, max_width)
 
-        _draw_centred(draw, "PASSWORD", 122, _lcd_font(14), "gray")
-        _draw_credential(draw, password, 140, max_width)
+        _draw_centred(draw, "PASSWORD", 114, _lcd_font(14), "gray")
+        _draw_credential(draw, password, 130, max_width)
 
-        draw.line([(30, 186), (_lcd_width - 30, 186)], fill="gray", width=1)
-        _draw_centred(draw, "Connect, then open", 200, _lcd_font(14), "gray")
-        _draw_centred(draw, "a browser", 220, _lcd_font(14), "gray")
+        draw.line([(30, 174), (_lcd_width - 30, 174)], fill="gray", width=1)
+        _draw_centred(draw, "OPEN IN BROWSER", 184, _lcd_font(14), "gray")
+        _draw_centred(draw, url, 202, _lcd_font(20), "white")
 
         _lcd_device.image(img)
-        print(f"LCD: Showing WiFi credentials (SSID: {ssid})")
+        print(f"LCD: Showing WiFi credentials and {url} (SSID: {ssid})")
 
     except Exception as e:
         print(f"LCD: Failed to display WiFi info: {e}")
+
+
+def _show_connected_on_lcd(ssid, url):
+    """Confirmation screen after a successful handoff.
+
+    The portal clears the LCD when the worker stops it, which left a black
+    screen until Django's LCD plugin repainted. This mode is called by
+    ``wifi_worker.sh`` right after the radio joins the real network, so the
+    screen says where to go even if Django is slow to start.
+    """
+    if not _lcd_device:
+        return
+
+    try:
+        img = Image.new("RGB", (_lcd_width, _lcd_height), "black")
+        draw = ImageDraw.Draw(img)
+        max_width = _lcd_width - 28
+
+        _draw_centred(draw, "Connected", 12, _lcd_font(26), "white")
+        draw.line([(30, 52), (_lcd_width - 30, 52)], fill="gray", width=1)
+
+        _draw_centred(draw, "NETWORK", 64, _lcd_font(14), "gray")
+        _draw_credential(draw, ssid, 80, max_width)
+
+        draw.line([(30, 128), (_lcd_width - 30, 128)], fill="gray", width=1)
+        _draw_centred(draw, "OPEN IN BROWSER", 138, _lcd_font(14), "gray")
+        _draw_centred(draw, url, 156, _lcd_font(20), "white")
+        _draw_centred(draw, "or http://tinko.local", 188, _lcd_font(14), "gray")
+
+        _lcd_device.image(img)
+        print(f"LCD: Showing connected screen ({url})")
+
+    except Exception as e:
+        print(f"LCD: Failed to display connected screen: {e}")
 
 
 def _clear_lcd():
@@ -392,11 +446,67 @@ def _clear_lcd():
     _lcd_device = None
 
 
+def _wlan0_ipv4() -> str:
+    """The address wlan0 holds right now, without the prefix length."""
+    try:
+        lines = subprocess.check_output(
+            ["nmcli", "-g", "IP4.ADDRESS", "device", "show", "wlan0"],
+            text=True,
+            timeout=5,
+        ).strip().splitlines()
+    except Exception:
+        return ""
+    return lines[0].split("/", 1)[0] if lines else ""
+
+
+def _read_handoff_ssid() -> str:
+    """The SSID the worker wrote just before it signalled us.
+
+    A successful handoff is announced with a file rather than an argument,
+    because SIGTERM carries none. No file means this is a teardown (watchdog
+    timeout, manual stop, failure), so the screen is cleared instead.
+    """
+    try:
+        with open(HANDOFF_FILE, "r", encoding="utf-8") as handle:
+            return handle.read().strip()
+    except OSError:
+        return ""
+    finally:
+        try:
+            os.unlink(HANDOFF_FILE)
+        except OSError:
+            pass
+
+
 def _handle_sigterm(signum, frame):
-    """SIGTERM handler: clear LCD before exit."""
+    """Leave the right screen behind when the worker stops the portal.
+
+    On a successful handoff the radio is already on the real network and the
+    portal still owns the GPIO pins, so this is the one moment a "Connected,
+    open this address" screen can be drawn without racing Django's LCD plugin.
+    """
     print("Portal received SIGTERM, cleaning up LCD...")
-    _clear_lcd()
+    ssid = _read_handoff_ssid()
+    url = ""
+    # A handoff file left behind by a crashed worker must not claim the radio
+    # left the hotspot: check the radio itself.
+    if ssid and not _in_hotspot_mode():
+        ip = _wlan0_ipv4()
+        if ip:
+            url = f"http://{ip}"
+
+    if ssid and url:
+        _show_connected_on_lcd(ssid, url)
+    else:
+        _clear_lcd()
+
+    try:
+        os.unlink(PID_FILE)
+    except OSError:
+        pass
     sys.exit(0)
+
+
 
 
 app = Flask(__name__)
@@ -405,6 +515,7 @@ app = Flask(__name__)
 # Default: same directory as this script
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 WIFI_WORKER_SCRIPT = os.environ.get('WIFI_WORKER_SCRIPT', os.path.join(SCRIPT_DIR, 'wifi_worker.sh'))
+
 
 
 def validate_wifi_input(ssid: str, password: str) -> bool:
@@ -458,41 +569,272 @@ def get_available_ssids():
         print(f"Wi-Fi scan failed: {e}")
         return []
 
+PORTAL_STYLE = """<style>
+    :root {
+        --paper: #f2f6ef;
+        --sheet: #fbfdf9;
+        --ink: #18251c;
+        --muted: #5c6b5f;
+        --green: #2c5f34;
+        --deep: #1e4425;
+        --amber: #b9731a;
+        --line: #d8e2d5;
+        --ticket: #edf4e9;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+        margin: 0;
+        min-height: 100vh;
+        padding: 28px 18px 44px;
+        background:
+            radial-gradient(circle at 12% 8%, rgba(44, 95, 52, 0.10), transparent 38%),
+            var(--paper);
+        color: var(--ink);
+        font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+        font-size: 16px;
+        line-height: 1.55;
+    }
+    .sheet { width: 100%; max-width: 430px; margin: 0 auto; }
+    .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+    .face { width: 46px; height: 46px; flex: none; }
+    .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+    .wordmark { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+    .tagline { font-size: 13px; color: var(--muted); }
+    h1 {
+        margin: 0 0 10px;
+        font-size: 31px;
+        line-height: 1.14;
+        letter-spacing: -0.025em;
+        font-weight: 700;
+        text-wrap: balance;
+    }
+    .lede { margin: 0 0 22px; color: var(--muted); }
+
+    /* The one loud element: a setup ticket with punched notches. Everything
+       else stays quiet so the credentials are the thing remembered. */
+    .ticket {
+        position: relative;
+        margin: 0 0 20px;
+        padding: 18px 20px 16px;
+        background: var(--ticket);
+        border: 1px solid var(--line);
+        border-radius: 4px 18px 4px 18px;
+    }
+    .ticket::before,
+    .ticket::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        width: 18px;
+        height: 18px;
+        margin-top: -9px;
+        border-radius: 50%;
+        background: var(--paper);
+        border: 1px solid var(--line);
+    }
+    .ticket::before { left: -10px; border-left-color: transparent; }
+    .ticket::after { right: -10px; border-right-color: transparent; }
+    .ticket h2 {
+        margin: 0 0 12px;
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--deep);
+    }
+    .facts { display: grid; gap: 10px; margin: 0; }
+    .fact { display: grid; grid-template-columns: 92px 1fr; align-items: baseline; gap: 8px; }
+    .fact dt { font-size: 13px; color: var(--muted); }
+    .fact dd {
+        margin: 0;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 16px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        word-break: break-all;
+    }
+    .fact dd a { color: var(--green); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+    .ticket-note {
+        margin: 12px 0 0;
+        padding-top: 10px;
+        border-top: 1px dashed var(--line);
+        font-size: 13px;
+        color: var(--muted);
+    }
+
+    .card {
+        background: var(--sheet);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 20px;
+        box-shadow: 0 10px 24px rgba(24, 37, 28, 0.06);
+    }
+    .field { display: block; margin-bottom: 16px; }
+    .field span { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+    .field input {
+        width: 100%;
+        padding: 13px 14px;
+        font: inherit;
+        color: var(--ink);
+        background: #fff;
+        border: 1px solid #c7d3c3;
+        border-radius: 9px;
+        outline: none;
+    }
+    .field input:focus-visible { border-color: var(--green); box-shadow: 0 0 0 3px rgba(44, 95, 52, 0.18); }
+    .field small { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; }
+    .submit {
+        width: 100%;
+        padding: 14px 18px;
+        font: inherit;
+        font-weight: 700;
+        color: #fff;
+        background: var(--deep);
+        border: 0;
+        border-radius: 10px;
+        cursor: pointer;
+    }
+    .submit:hover { background: var(--green); }
+    .submit:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+    .hint { margin: 14px 0 0; font-size: 13px; color: var(--muted); }
+    .alert {
+        margin: 0 0 16px;
+        padding: 12px 14px;
+        font-size: 14px;
+        color: #6c2d0e;
+        background: #fdf1e6;
+        border: 1px solid #e8c6a4;
+        border-radius: 9px;
+    }
+    .after { color: var(--green); font-weight: 600; }
+
+    .spinner {
+        width: 54px;
+        height: 54px;
+        margin: 4px auto 22px;
+        border-radius: 50%;
+        background: conic-gradient(var(--green) 0 32%, var(--line) 32% 100%);
+        -webkit-mask: radial-gradient(circle, transparent 55%, #000 56%);
+        mask: radial-gradient(circle, transparent 55%, #000 56%);
+        animation: turn 1s linear infinite;
+    }
+    @keyframes turn { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+    .outcomes { margin: 0 0 20px; padding: 0; list-style: none; }
+    .outcomes li {
+        padding: 11px 0;
+        border-top: 1px solid var(--line);
+        font-size: 14px;
+    }
+    .outcomes li:first-child { border-top: 0; }
+    .outcomes strong { display: block; color: var(--deep); }
+</style>"""
+
+
+FACE_SVG = """<svg class="face" viewBox="0 0 48 48" aria-hidden="true">
+    <rect x="4" y="7" width="40" height="34" rx="12" fill="#2c5f34"/>
+    <circle cx="17" cy="22" r="3.4" fill="#fbfdf9"/>
+    <circle cx="31" cy="22" r="3.4" fill="#fbfdf9"/>
+    <path d="M16 31c2.6 2.6 5.9 3.9 8 3.9s5.4-1.3 8-3.9" fill="none"
+          stroke="#fbfdf9" stroke-width="3" stroke-linecap="round"/>
+    <rect x="20" y="1" width="8" height="7" rx="3" fill="#b9731a"/>
+</svg>"""
+
+
 HTML_FORM = """
-<!DOCTYPE html>
-<html>
-<head><title>Tinko Setup</title><meta name="viewport" content="width=device-width, initial-scale=1"></head>
-<body style="font-family: Arial; text-align: center; margin-top: 50px;">
-    <h2>Connect Tinko to Wi-Fi</h2>
-    <p style="color: #666; font-size: 14px;">Type your Wi-Fi name below. Scanning is unavailable in hotspot mode.</p>
-    {% if error %}
-    <div style="color: red; margin-bottom: 15px;">{{ error }}</div>
-    {% endif %}
-    <form action="/connect" method="POST">
-        <input list="network-list" type="text" name="ssid" placeholder="Wi-Fi Name (SSID)" required style="padding: 10px; margin: 10px; width: 80%;"><br>
-        <input type="password" name="password" placeholder="Password" required style="padding: 10px; margin: 10px; width: 80%;"><br>
-        <button type="submit" style="padding: 15px 30px; background: #007BFF; color: white; border: none; border-radius: 5px;">Connect</button>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e4425">
+<title>Set up Tinko</title>
+{{ portal_style|safe }}
+</head>
+<body>
+<main class="sheet">
+    <header class="brand">
+        {{ face_svg|safe }}
+        <div class="brand-text">
+            <span class="wordmark">Tinko</span>
+            <span class="tagline">classroom robot</span>
+        </div>
+    </header>
+
+    <h1>Give Tinko a network</h1>
+    <p class="lede">Tinko is running its own setup network. Add your school Wi-Fi and Tinko will restart on it.</p>
+
+    <section class="ticket" aria-labelledby="ticket-title">
+        <h2 id="ticket-title">Join this network first</h2>
+        <dl class="facts">
+            <div class="fact"><dt>Network</dt><dd>{{ hotspot_ssid }}</dd></div>
+            <div class="fact"><dt>Password</dt><dd>{{ hotspot_password }}</dd></div>
+            <div class="fact"><dt>Setup page</dt><dd><a href="{{ portal_url }}">{{ portal_url }}</a></dd></div>
+        </dl>
+        <p class="ticket-note">Your phone may say this network has no internet. That is expected: this page is served by Tinko.</p>
+    </section>
+
+    <form class="card" method="post" action="/connect">
+        {% if error %}<p class="alert" role="alert">{{ error }}</p>{% endif %}
+        <label class="field">
+            <span>Wi-Fi name</span>
+            <input list="network-list" type="text" name="ssid" placeholder="School network"
+                   required autocomplete="off" autocapitalize="none" spellcheck="false">
+            <small>Type the exact name. Scanning is off while Tinko is the hotspot.</small>
+        </label>
+        <label class="field">
+            <span>Wi-Fi password</span>
+            <input type="password" name="password" placeholder="Network password"
+                   required autocomplete="current-password">
+        </label>
+        <button class="submit" type="submit">Connect Tinko</button>
+        <p class="hint">When it connects, open <span class="after">http://tinko.local</span> on this phone.</p>
     </form>
+
     {% if ssids %}
     <datalist id="network-list">
         {% for ssid in ssids %}
-        <option value="{{ ssid }}">
+        <option value="{{ ssid }}"></option>
         {% endfor %}
     </datalist>
     {% endif %}
+</main>
 </body>
 </html>
 """
 
+
 WAIT_PAGE = """
-<!DOCTYPE html>
-<html>
-<head><title>Connecting...</title><meta name="viewport" content="width=device-width, initial-scale=1"></head>
-<body style="font-family: Arial; text-align: center; margin-top: 50px;">
-    <h2>Testing Connection to "{{ ssid }}"...</h2>
-    <p>Your phone will now disconnect from the Tinko.</p>
-    <p><strong>If successful:</strong> The "Tinko-Setup" network will disappear. You can close this window!</p>
-    <p><strong>If it fails:</strong> The "Tinko-Setup" network will reappear in about 20 seconds. Reconnect to it and try again.</p>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e4425">
+<title>Tinko is connecting</title>
+{{ portal_style|safe }}
+</head>
+<body>
+<main class="sheet">
+    <header class="brand">
+        {{ face_svg|safe }}
+        <div class="brand-text">
+            <span class="wordmark">Tinko</span>
+            <span class="tagline">classroom robot</span>
+        </div>
+    </header>
+
+    <h1>Trying {{ ssid }}</h1>
+    <div class="spinner" role="status" aria-label="Connecting"></div>
+
+    <section class="ticket">
+        <h2>What happens next</h2>
+        <ul class="outcomes">
+            <li><strong>It works</strong>Tinko-Setup disappears. Open <span class="after">http://tinko.local</span> in this browser.</li>
+            <li><strong>It does not</strong>Tinko-Setup returns in about 20 seconds. Reconnect and check the password.</li>
+        </ul>
+        <p class="ticket-note">This page is at {{ portal_url }} if you need it again.</p>
+    </section>
+</main>
 </body>
 </html>
 """
@@ -507,14 +849,22 @@ WAIT_PAGE = """
 @app.route('/ncsi.txt')
 @app.route('/library/test/success.html')
 def captive_portal_redirect():
-    return redirect('http://10.42.0.1/', code=302)
+    return redirect(PORTAL_URL + '/', code=302)
 
 
 @app.route('/', defaults={'path': ''})
 @app.route('/<path:path>')
 def index(path):
     found_networks = get_available_ssids()
-    return render_template_string(HTML_FORM, ssids=found_networks)
+    return render_template_string(
+        HTML_FORM,
+        ssids=found_networks,
+        portal_style=PORTAL_STYLE,
+        face_svg=FACE_SVG,
+        hotspot_ssid=_hotspot_ssid(),
+        hotspot_password=_hotspot_password(),
+        portal_url=PORTAL_URL,
+    )
 
 @app.route('/connect', methods=['POST'])
 def connect():
@@ -523,7 +873,19 @@ def connect():
 
     # Validate inputs to prevent command injection
     if not validate_wifi_input(ssid, password):
-        return render_template_string(HTML_FORM, ssids=get_available_ssids(), error="Invalid input provided."), 400
+        return (
+            render_template_string(
+                HTML_FORM,
+                ssids=get_available_ssids(),
+                portal_style=PORTAL_STYLE,
+                face_svg=FACE_SVG,
+                hotspot_ssid=_hotspot_ssid(),
+                hotspot_password=_hotspot_password(),
+                portal_url=PORTAL_URL,
+                error="Invalid input provided.",
+            ),
+            400,
+        )
 
     # Spawn the worker script safely using list args (no shell injection).
     # No sudo needed — portal.py runs as root (started by startup_check.sh which
@@ -531,7 +893,13 @@ def connect():
     subprocess.Popen(['bash', WIFI_WORKER_SCRIPT, ssid, password])
 
     # Immediately return the wait page BEFORE the Wi-Fi radio resets
-    return render_template_string(WAIT_PAGE, ssid=ssid)
+    return render_template_string(
+        WAIT_PAGE,
+        ssid=ssid,
+        portal_style=PORTAL_STYLE,
+        face_svg=FACE_SVG,
+        portal_url=PORTAL_URL,
+    )
 
 if __name__ == '__main__':
     # The system python3 cannot import the LCD libraries, so switch to an
@@ -539,11 +907,11 @@ if __name__ == '__main__':
     use_lcd_capable_interpreter()
 
     # Initialize LCD and show WiFi credentials during captive portal
-    hotspot_ssid = os.environ.get('HOTSPOT_SSID', 'Tinko-Setup')
-    hotspot_password = os.environ.get('HOTSPOT_PASSWORD', 'tinko1234')
+    hotspot_ssid = _hotspot_ssid()
+    hotspot_password = _hotspot_password()
 
     if _init_lcd():
-        _show_wifi_on_lcd(hotspot_ssid, hotspot_password)
+        _show_wifi_on_lcd(hotspot_ssid, hotspot_password, PORTAL_URL)
 
     # Register SIGTERM handler after LCD init so cleanup works on exit
     signal.signal(signal.SIGTERM, _handle_sigterm)

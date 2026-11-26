@@ -71,3 +71,67 @@ def test_a_new_network_gets_its_psk_written_before_activation():
     assert any(
         line.endswith("connection up Tinko-WiFi-TestNet") for line in lines
     ), lines
+
+
+SUCCESS_HARNESS = r'''#!/bin/bash
+nmcli() {
+    printf '%s\n' "$*" >> "$CALLS"
+    case "$*" in
+        "-t --escape no -f NAME connection show") echo "DIGI-4z2X" ;;
+        "-g 802-11-wireless.ssid connection show DIGI-4z2X") echo "DIGI-4z2X" ;;
+        "-g connection.uuid connection show DIGI-4z2X") echo "uuid-1" ;;
+        "-t --escape no -f UUID,FILENAME connection show")
+            echo "uuid-1:/etc/NetworkManager/system-connections/DIGI-4z2X.nmconnection" ;;
+        "--wait "*" connection up DIGI-4z2X") return 0 ;;
+        "-g IP4.ADDRESS device show wlan0") echo "192.168.68.68/22" ;;
+        *) return 0 ;;
+    esac
+}
+python3() { printf 'python3 %s\n' "$*" >> "$CALLS"; }
+systemctl() {
+    printf 'systemctl %s
+' "$*" >> "$CALLS"
+    case "$*" in *"is-active"*) return 1 ;; *) return 0 ;; esac
+}
+sleep() { :; }
+pkill() { :; }
+tee() { cat >/dev/null; }
+curl() { return 0; }
+. "$WORKER" "DIGI-4z2X" "secret123"
+'''
+
+
+def _run_harness(tmp_path, harness):
+    calls = tmp_path / "calls.txt"
+    handoff = tmp_path / "handoff"
+    script = tmp_path / "harness.sh"
+    script.write_text(harness.replace("$CALLS", str(calls)), newline="\n")
+    done = subprocess.run(
+        ["bash", str(script)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env={
+            "PATH": "/usr/bin:/bin",
+            "WORKER": str(WORKER),
+            "PORTAL_HANDOFF_FILE": str(handoff),
+        },
+        cwd=tmp_path,
+    )
+    assert done.returncode == 0, done.stderr + done.stdout
+    return calls.read_text().splitlines(), handoff
+
+
+def test_a_successful_handoff_announces_the_ssid_for_the_lcd(tmp_path):
+    """The portal's SIGTERM handler draws the connected screen; the worker
+    hands it the SSID through a file, because a signal carries no arguments."""
+    lines, handoff = _run_harness(tmp_path, SUCCESS_HARNESS)
+
+    assert handoff.is_file(), lines
+    assert handoff.read_text() == "DIGI-4z2X"
+
+
+def test_a_successful_handoff_starts_django_when_it_is_not_running(tmp_path):
+    lines, _handoff = _run_harness(tmp_path, SUCCESS_HARNESS)
+
+    assert any("start --no-block tinko" in line for line in lines), lines

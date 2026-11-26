@@ -721,7 +721,10 @@ ls /home/tinko/edu-pi/.venv/bin/python
 cd /home/tinko/edu-pi && uv sync --extra pi
 ```
 
-The LCD is not required to finish setup — the hotspot name and password are fixed (`Tinko-Setup` / `tinko1234`) and the setup page still works.
+The LCD is not required to finish setup — the hotspot name, password and
+address are fixed (`Tinko-Setup` / `tinko1234` / `http://10.42.0.1`) and the
+setup page still works. When the screen does draw, it shows those three
+values: NETWORK, PASSWORD and OPEN IN BROWSER.
 
 ### School logo uploads but never appears
 

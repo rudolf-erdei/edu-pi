@@ -35,6 +35,7 @@ SSID="$1"
 PASSWORD="$2"
 LOG_FILE="/var/log/tinko_wifi.log"
 HOTSPOT_SSID="Tinko-Setup"
+HANDOFF_FILE="${PORTAL_HANDOFF_FILE:-/run/tinko-portal.handoff}"
 DRY="${TINKO_DRY:-0}"
 
 # The profile made when a netplan-managed profile's password has to be changed:
@@ -236,6 +237,7 @@ fi
 
 if [[ "$CONNECTED" -eq 1 ]]; then
     # The Pi is now on the network the teacher chose.
+    printf '%s' "$SSID" > "$HANDOFF_FILE" 2>/dev/null || true
     stop_portal
 
     # dnsmasq is only needed in hotspot mode for DNS redirection. Its wildcard
@@ -256,9 +258,18 @@ if [[ "$CONNECTED" -eq 1 ]]; then
         log "NOTE: '$SSID' is connected but the internet probe failed — a network that needs its own sign-in page looks like this"
     fi
 
-    # Wait for tinko-wifi.service to finish so systemd naturally starts tinko
-    # via the Before=tinko.service ordering (avoids double-start)
-    log "WiFi setup complete. Django will start via systemd ordering."
+    # Boot ordering (tinko-wifi Before=tinko) starts Django, but a manual
+    # `systemctl start tinko-wifi` has no such job after it. --no-block also
+    # keeps the boot case from waiting on itself.
+    if systemctl is-active --quiet tinko; then
+        log "Django is already running"
+    elif systemctl start --no-block tinko; then
+        log "Django start requested"
+    else
+        log "WARNING: could not ask systemd to start tinko"
+    fi
+
+    log "WiFi setup complete."
 else
     log "Connection to '$SSID' failed (wrong password or out of range). Reverting to hotspot..."
     restore_hotspot

@@ -325,3 +325,94 @@ class TestLcdShowsWhereToGo:
         assert "Tinko-Setup" in drawn
         assert "tinko1234" in drawn
         assert "http://10.42.0.1" in drawn
+
+
+class TestConnectedScreen:
+    def test_the_new_address_is_drawn_after_the_handoff(self, portal, monkeypatch):
+        drawn = []
+        monkeypatch.setattr(
+            portal,
+            "_draw_centred",
+            lambda draw, text, y, font, fill: drawn.append(text),
+        )
+        monkeypatch.setattr(
+            portal,
+            "_draw_credential",
+            lambda draw, text, y, max_width: drawn.append(text),
+        )
+        portal._lcd_device = FakeLcd()
+
+        portal._show_connected_on_lcd("DIGI-4z2X", "http://192.168.68.68")
+
+        assert "DIGI-4z2X" in drawn
+        assert "http://192.168.68.68" in drawn
+        assert "or http://tinko.local" in drawn
+
+
+class TestHandoffTeardown:
+    def test_a_handoff_draws_the_connected_screen_instead_of_clearing(
+        self, portal, monkeypatch, tmp_path
+    ):
+        import signal
+
+        handoff = tmp_path / "handoff"
+        handoff.write_text("DIGI-4z2X")
+        monkeypatch.setattr(portal, "HANDOFF_FILE", str(handoff))
+        monkeypatch.setattr(portal, "_wlan0_ipv4", lambda: "192.168.68.68")
+        drawn = []
+        monkeypatch.setattr(
+            portal,
+            "_show_connected_on_lcd",
+            lambda ssid, url: drawn.append((ssid, url)),
+        )
+        monkeypatch.setattr(portal, "_clear_lcd", lambda: drawn.append("cleared"))
+        portal._lcd_device = FakeLcd()
+
+        with pytest.raises(SystemExit):
+            portal._handle_sigterm(signal.SIGTERM, None)
+
+        assert drawn == [("DIGI-4z2X", "http://192.168.68.68")]
+        assert not handoff.exists()
+
+    def test_a_stale_handoff_file_does_not_fake_a_connection(
+        self, portal, monkeypatch, tmp_path
+    ):
+        """Only the radio actually leaving the hotspot counts as a handoff."""
+        import signal
+
+        handoff = tmp_path / "handoff"
+        handoff.write_text("DIGI-4z2X")
+        monkeypatch.setattr(portal, "HANDOFF_FILE", str(handoff))
+        monkeypatch.setattr(portal, "_in_hotspot_mode", lambda: True)
+        monkeypatch.setattr(portal, "_wlan0_ipv4", lambda: "10.42.0.1")
+        drawn = []
+        monkeypatch.setattr(
+            portal,
+            "_show_connected_on_lcd",
+            lambda ssid, url: drawn.append("connected"),
+        )
+        monkeypatch.setattr(portal, "_clear_lcd", lambda: drawn.append("cleared"))
+
+        with pytest.raises(SystemExit):
+            portal._handle_sigterm(signal.SIGTERM, None)
+
+        assert drawn == ["cleared"]
+
+    def test_a_plain_teardown_still_clears_the_screen(
+        self, portal, monkeypatch, tmp_path
+    ):
+        import signal
+
+        monkeypatch.setattr(portal, "HANDOFF_FILE", str(tmp_path / "missing"))
+        drawn = []
+        monkeypatch.setattr(
+            portal,
+            "_show_connected_on_lcd",
+            lambda ssid, url: drawn.append("connected"),
+        )
+        monkeypatch.setattr(portal, "_clear_lcd", lambda: drawn.append("cleared"))
+
+        with pytest.raises(SystemExit):
+            portal._handle_sigterm(signal.SIGTERM, None)
+
+        assert drawn == ["cleared"]
