@@ -37,8 +37,8 @@ except ImportError:
         def __init__(self, pin, pull_up=True):
             self.pin = pin
             self._is_pressed = False
-            self._when_pressed = None
-            self._when_released = None
+            self._when_activated = None
+            self._when_deactivated = None
             self._name = f"MockPin{pin}"
             logger.info(f"Mock GPIO pin {pin} initialized")
 
@@ -47,20 +47,20 @@ except ImportError:
             return self._is_pressed
 
         @property
-        def when_pressed(self):
-            return self._when_pressed
+        def when_activated(self):
+            return self._when_activated
 
-        @when_pressed.setter
-        def when_pressed(self, callback):
-            self._when_pressed = callback
+        @when_activated.setter
+        def when_activated(self, callback):
+            self._when_activated = callback
 
         @property
-        def when_released(self):
-            return self._when_released
+        def when_deactivated(self):
+            return self._when_deactivated
 
-        @when_released.setter
-        def when_released(self, callback):
-            self._when_released = callback
+        @when_deactivated.setter
+        def when_deactivated(self, callback):
+            self._when_deactivated = callback
 
         def close(self):
             logger.info(f"Mock GPIO pin {self.pin} closed")
@@ -240,9 +240,14 @@ class PianoService:
                 # Create digital input with pull-up resistor
                 device = DigitalInputDevice(gpio_pin, pull_up=True)
 
-                # Set up callbacks
-                device.when_pressed = lambda k=key_num: self._on_key_pressed(k)
-                device.when_released = lambda k=key_num: self._on_key_released(k)
+                # DigitalInputDevice exposes when_activated/when_deactivated
+                # (Button is the class with when_pressed/when_released), and
+                # assigning the wrong pair aborts the whole mapping.
+                # The pad sits behind a pull-up and a touch shorts it to
+                # ground, so the touch is the *deactivated* edge and lifting
+                # the finger is activation.
+                device.when_deactivated = lambda k=key_num: self._on_key_pressed(k)
+                device.when_activated = lambda k=key_num: self._on_key_released(k)
 
                 self._gpio_devices[key_num] = device
                 self._key_states[key_num] = False

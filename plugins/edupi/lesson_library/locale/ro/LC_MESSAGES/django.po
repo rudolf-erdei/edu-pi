@@ -264,3 +264,51 @@ msgstr "element"
 
 msgid "items"
 msgstr "elemente"
+
+msgid "AI prompt for a compatible game"
+msgstr "Prompt AI pentru un joc compatibil"
+
+msgid "Copy this into your AI assistant, replace the bracketed fields, and upload the file it returns."
+msgstr "Copiați acest text în asistentul AI, înlocuiți câmpurile din paranteze drepte și încărcați fișierul primit."
+
+msgid "Copy prompt"
+msgstr "Copiază promptul"
+
+msgid "Copied"
+msgstr "Copiat"
+
+msgid "You are helping a teacher build a classroom game for Tinko."
+msgstr "Ajuți un profesor să creeze un joc pentru clasă în Tinko."
+
+msgid "Output one complete HTML file and nothing else — no explanation, no markdown code fences."
+msgstr "Livrează un singur fișier HTML complet și nimic altceva — fără explicații, fără blocuri de cod markdown."
+
+msgid "Put all HTML, CSS and JavaScript in that single file: <style> for CSS, <script> for JavaScript. No separate files, no build step."
+msgstr "Pune tot HTML-ul, CSS-ul și JavaScript-ul în acel singur fișier: <style> pentru CSS, <script> pentru JavaScript. Fără fișiere separate, fără pas de compilare."
+
+msgid "Tailwind CSS may be loaded from https://cdn.tailwindcss.com. If the game must work without internet, use plain CSS instead."
+msgstr "Poți încărca Tailwind CSS de la https://cdn.tailwindcss.com. Dacă jocul trebuie să funcționeze fără internet, folosește CSS simplu."
+
+msgid "Match Tinko's palette: primary #1B5E43, accent #F2B233, paper #F7F6F1, ink #1F2937, success #2E7D5B, danger #C0392B. Define them as CSS variables and keep the design calm and readable."
+msgstr "Folosește paleta Tinko: principal #1B5E43, accent #F2B233, fundal #F7F6F1, text #1F2937, succes #2E7D5B, pericol #C0392B. Definește-le ca variabile CSS și păstrează designul calm și lizibil."
+
+msgid "Make it touch friendly: big tap targets and large type, designed for a classroom tablet or TV. No hover-only controls."
+msgstr "Fă-l prietenos la atingere: zone mari de apăsare și text mare, gândit pentru o tabletă sau un televizor din clasă. Fără comenzi care apar doar la hover."
+
+msgid "Keep all state in the page. Use localStorage for scores and progress; no fetch, no server, no API keys."
+msgstr "Păstrează toată starea în pagină. Folosește localStorage pentru scoruri și progres; fără fetch, fără server, fără chei API."
+
+msgid "Include a title, one line of instructions, a Start/Restart button, and a score or progress display."
+msgstr "Include un titlu, o linie de instrucțiuni, un buton Start/Reîncepe și un afișaj de scor sau progres."
+
+msgid "Do not load external images, fonts or sounds; use emoji or inline data URIs."
+msgstr "Nu încărca imagini, fonturi sau sunete externe; folosește emoji sau date inline (data URI)."
+
+msgid "Write the visible text in Romanian unless I ask for another language."
+msgstr "Scrie textul vizibil în limba română, dacă nu cer altă limbă."
+
+msgid "Replace the bracketed fields: subject [SUBJECT], grade [GRADE], topic [TOPIC]."
+msgstr "Înlocuiește câmpurile din paranteze drepte: materie [SUBJECT], an [GRADE], temă [TOPIC]."
+
+msgid "The file must open and run with no console errors."
+msgstr "Fișierul trebuie să se deschidă și să ruleze fără erori în consolă."

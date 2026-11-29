@@ -442,3 +442,18 @@ def test_preset_buttons_reuse_their_config_instead_of_making_new_rows(client):
     assert second.json()["success"] is True
     assert second.json()["reused"] is True
     assert TimerConfig.objects.filter(name="Quiz Time").count() == 1
+
+
+@pytest.mark.django_db
+def test_percent_in_a_translated_label_survives_the_trans_tag(client):
+    """Django doubles `%` inside {% trans %}: the catalogue key must match.
+
+    The config table header read "Warning %" on a Romanian page because the
+    template looks up "Warning %%", and only "Warning %" existed. The doubled
+    key is what the tag actually asks for.
+    """
+    page = client.get(
+        "/plugins/edupi/activity_timer/configs/", HTTP_ACCEPT_LANGUAGE="ro"
+    ).content.decode()
+
+    assert "% Avertizare" in page

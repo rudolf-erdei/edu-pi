@@ -17,6 +17,23 @@
     {% trans "Drag the rows to change their order. The arrows do the same on a touch screen." %}
   </p>
 
+  <div class="card bg-base-100 shadow-xl mb-6">
+    <div class="card-body">
+      <h2 class="card-title">{% trans "AI prompt for a compatible game" %}</h2>
+      <p class="text-base-content/60">
+        {% trans "Copy this into your AI assistant, replace the bracketed fields, and upload the file it returns." %}
+      </p>
+      <textarea id="ai-prompt" readonly rows="16" spellcheck="false"
+                class="textarea textarea-bordered w-full font-mono text-xs leading-relaxed">{% for line in ai_prompt_lines %}{{ line }}
+{% endfor %}</textarea>
+      <div class="card-actions justify-end">
+        <button type="button" id="copy-ai-prompt" class="btn btn-primary btn-sm">
+          <i class="fas fa-copy mr-2"></i>{% trans "Copy prompt" %}
+        </button>
+      </div>
+    </div>
+  </div>
+
   <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
 
     <!-- Years -->
@@ -260,6 +277,32 @@
       var owner = button.closest('ul[data-kind]');
       if (item && owner) { moveButton(owner, item, button.dataset.move); }
     });
+  });
+})();
+</script>
+
+<script>
+(function () {
+  var button = document.getElementById('copy-ai-prompt');
+  var prompt = document.getElementById('ai-prompt');
+  if (!button || !prompt) { return; }
+  button.addEventListener('click', function () {
+    var label = button.innerHTML;
+    prompt.select();
+    prompt.setSelectionRange(0, prompt.value.length);
+    var done = function () {
+      button.innerHTML = '{% trans "Copied" %}';
+      setTimeout(function () { button.innerHTML = label; }, 1500);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(prompt.value).then(done, function () {
+        document.execCommand('copy');
+        done();
+      });
+    } else {
+      document.execCommand('copy');
+      done();
+    }
   });
 })();
 </script>

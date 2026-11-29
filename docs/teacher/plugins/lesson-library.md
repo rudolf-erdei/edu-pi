@@ -29,6 +29,27 @@ badge on its card. A classroom Pi may have no internet at all, so a lesson that
 depends on a CDN will look broken in class. Ask the assistant for a file with
 **no external links** if the room is offline.
 
+## Prompt for an AI assistant
+
+Settings → **Lessons & Games** carries a ready-made prompt. Copy it into an AI
+chat (ChatGPT, Claude, Gemini — any of them), replace `[SUBJECT]`, `[GRADE]` and
+`[TOPIC]`, and upload the single file it returns.
+
+The prompt asks the assistant for:
+
+- one complete `.html` file, with CSS in `<style>` and JavaScript in `<script>`
+- no build step and no separate files
+- Tailwind through its CDN, or plain CSS if the game must work offline
+- Tinko's palette — deep green `#1B5E43`, amber `#F2B233`, paper `#F7F6F1`,
+  ink `#1F2937`, success `#2E7D5B`, danger `#C0392B` — as CSS variables
+- large touch targets, a title, instructions, a Start/Restart button and a score
+- `localStorage` for progress, and no network calls
+- Romanian on-screen text unless the teacher asks otherwise
+
+The result needs no server and no internet once uploaded; Tailwind from the CDN
+is the only part that needs a connection, and the item card warns when a file
+references an external host.
+
 ## Finding an item
 
 The plugin opens on the list of years:

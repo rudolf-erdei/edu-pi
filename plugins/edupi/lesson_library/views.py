@@ -251,7 +251,56 @@ class ConfigView(TemplateView):
         context["year_form"] = YearForm()
         context["class_form"] = ClassGroupForm()
         context["type_form"] = LessonTypeForm()
+        context["ai_prompt_lines"] = _ai_prompt_lines()
         return context
+
+
+def _ai_prompt_lines() -> list:
+    """The copy-paste prompt for an AI assistant, one line per message.
+
+    Kept as translated lines rather than one block so every sentence has its
+    own catalogue entry and the teacher's copy has real line breaks. The
+    palette values are Tinko's; the bracketed fields are the teacher's to
+    replace.
+    """
+    return [
+        _(
+            "You are helping a teacher build a classroom game for Tinko."
+        ),
+        _(
+            "Output one complete HTML file and nothing else — no explanation, no markdown code fences."
+        ),
+        _(
+            "Put all HTML, CSS and JavaScript in that single file: <style> for CSS, <script> for JavaScript. No separate files, no build step."
+        ),
+        _(
+            "Tailwind CSS may be loaded from https://cdn.tailwindcss.com. If the game must work without internet, use plain CSS instead."
+        ),
+        _(
+            "Match Tinko's palette: primary #1B5E43, accent #F2B233, paper #F7F6F1, ink #1F2937, success #2E7D5B, danger #C0392B. Define them as CSS variables and keep the design calm and readable."
+        ),
+        _(
+            "Make it touch friendly: big tap targets and large type, designed for a classroom tablet or TV. No hover-only controls."
+        ),
+        _(
+            "Keep all state in the page. Use localStorage for scores and progress; no fetch, no server, no API keys."
+        ),
+        _(
+            "Include a title, one line of instructions, a Start/Restart button, and a score or progress display."
+        ),
+        _(
+            "Do not load external images, fonts or sounds; use emoji or inline data URIs."
+        ),
+        _(
+            "Write the visible text in Romanian unless I ask for another language."
+        ),
+        _(
+            "Replace the bracketed fields: subject [SUBJECT], grade [GRADE], topic [TOPIC]."
+        ),
+        _(
+            "The file must open and run with no console errors."
+        ),
+    ]
 
 
 def _next_sort(queryset) -> int:

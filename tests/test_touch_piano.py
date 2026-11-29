@@ -17,7 +17,7 @@ from plugins.edupi.touch_piano import piano_service as module
 class SlottedDigitalInputDevice:
     """A device like the real one: fixed attributes, no ``_name`` slot."""
 
-    __slots__ = ("pin", "pull_up", "when_pressed", "when_released", "closed")
+    __slots__ = ("pin", "pull_up", "when_activated", "when_deactivated", "closed")
 
     created = 0
 
@@ -25,8 +25,8 @@ class SlottedDigitalInputDevice:
         type(self).created += 1
         self.pin = pin
         self.pull_up = pull_up
-        self.when_pressed = None
-        self.when_released = None
+        self.when_activated = None
+        self.when_deactivated = None
         self.closed = False
 
     def close(self):
@@ -45,6 +45,12 @@ def test_gpio_initialization_does_not_write_attributes_onto_devices():
         assert len(service._gpio_devices) == len(module.DEFAULT_KEY_MAPPING)
         assert all(
             device.pull_up for device in service._gpio_devices.values()
+        )
+        # DigitalInputDevice has when_activated/when_deactivated; Button has
+        # when_pressed/when_released. Assigning the wrong pair aborts init.
+        assert all(
+            callable(device.when_activated) and callable(device.when_deactivated)
+            for device in service._gpio_devices.values()
         )
     finally:
         service.cleanup_gpio()
@@ -124,3 +130,27 @@ def test_settings_tab_description_follows_the_interface_language(client):
     ).content.decode()
 
     assert "Volum, sensibilitate la atingere și aranjarea clapelor" in page
+
+
+def test_touching_the_pin_is_the_deactivated_event_not_activation():
+    """Pull-up wiring: touch shorts to ground, so the pin goes inactive.
+
+    Mapping the handlers the intuitive way round would play on release.
+    """
+    service = module.piano_service
+    service.cleanup_gpio()
+    pressed, released = [], []
+
+    with mock.patch.object(module, "DigitalInputDevice", SlottedDigitalInputDevice):
+        service.initialize_gpio()
+        try:
+            service._key_press_callback = pressed.append
+            service._key_release_callback = lambda key, duration: released.append(key)
+            device = service._gpio_devices[1]
+            device.when_deactivated()   # finger touches the pad
+            device.when_activated()     # finger lifts
+        finally:
+            service.cleanup_gpio()
+
+    assert pressed == [1]
+    assert released == [1]

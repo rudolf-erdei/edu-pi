@@ -731,3 +731,25 @@ def test_a_teacher_renamed_type_is_shown_exactly_as_typed(client):
     ).content.decode()
 
     assert "Jocul meu" in page
+
+
+def test_config_page_offers_an_ai_prompt_for_compatible_games(client):
+    """Teachers need a ready prompt: one HTML file, Tailwind, Tinko palette."""
+    page = client.get(reverse("lesson_library:config")).content.decode()
+
+    assert 'id="ai-prompt"' in page
+    assert "Output one complete HTML file" in page
+    assert "cdn.tailwindcss.com" in page
+    assert "#1B5E43" in page
+    # The prompt is inside a <textarea>, so the literal tag text is safe.
+    assert "&lt;style&gt; for CSS" in page
+
+
+def test_the_ai_prompt_is_translated_too(client):
+    page = client.get(
+        reverse("lesson_library:config"), HTTP_ACCEPT_LANGUAGE="ro"
+    ).content.decode()
+
+    assert "Prompt AI pentru un joc compatibil" in page
+    assert "un singur fișier HTML" in page
+    assert "#1B5E43" in page

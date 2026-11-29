@@ -504,6 +504,11 @@ msgstr "Avertizare"
 msgid "Warning %"
 msgstr "% Avertizare"
 
+# Django's {% trans %} doubles percent signs before lookup, so a msgid that
+# contains a literal % needs the doubled form to be found.
+msgid "Warning %%"
+msgstr "% Avertizare"
+
 msgid "Warning Color"
 msgstr "Culoare avertizare"
 

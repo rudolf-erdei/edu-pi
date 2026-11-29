@@ -5,9 +5,12 @@ through both SSH and the real web UI in Romanian and English, on desktop and
 phone widths. Every issue below was observed live. No destructive action was
 taken on the Pi.
 
-Status: all fixed in the working tree except the two items marked **deferred**
-and one that needs the next Pi update to confirm (compiled catalogue). Full
-suite: **816 passed**; translation audit 0 missing; `mkdocs --strict` clean.
+Status: all fixed in the working tree except the item marked **deferred**.
+Full suite: **820 passed**; translation audit 0 missing; `mkdocs --strict`
+clean. Deployed build (`c3fc124`) verified live on the Pi: chart, lesson types,
+plurals, LCD labels, PIN help, piano default name, routines speech and line
+tracking. The piano callback fix, the percent key and the AI prompt ship in the
+next commit.
 
 ## Critical
 
@@ -40,6 +43,26 @@ three-beep tone on completion. Pi audio remains only for physical piano keys
 and remains optional.
 Guards: template assertions in `test_touch_piano.py`, `test_activity_timer.py`;
 live local check: `AudioContext` running, frequencies correct.
+
+## Found while verifying the deployed build
+
+### 16. Piano GPIO still failed: wrong callback pair — FIXED
+`DigitalInputDevice` has `when_activated` / `when_deactivated`; only `Button`
+has `when_pressed` / `when_released`. The first fix removed `_name` and then
+hit `'DigitalInputDevice' object has no attribute 'when_pressed'`. With the
+pad behind a pull-up, a touch shorts the pin to ground, so the touch is the
+*deactivated* edge — mapping it the intuitive way round would have played on
+release. Fix: `when_deactivated` → press, `when_activated` → release.
+Guards: slotted fake device in `test_touch_piano.py`, plus a test that fires
+both callbacks and checks press-then-release.
+
+### 17. A `%` in a `{% trans %}` msgid never translated — FIXED
+Django doubles `%` before the lookup (`Warning %` becomes `Warning %%`), so the
+catalogue key was never found. The config table header stayed English on the
+Pi although the `.po` and `.mo` both held `Warning %`. Fix: a doubled
+`msgid "Warning %%"` entry (the only template msgid with a percent that needs
+translating; `100%` is identical in both languages).
+Guard: `test_percent_in_a_translated_label_survives_the_trans_tag`.
 
 ## Important
 

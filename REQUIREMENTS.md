@@ -587,8 +587,10 @@ half-baked edges found in a live run on the field Pi.
       when the session was started with the buzzer enabled
 - [x] Noise history chart renders valid SVG in Romanian: geometry is never
       localized (`150,8` made browsers drop every coordinate)
-- [x] Touch Piano GPIO initializes on current gpiozero (the private `_name`
-      assignment aborted the whole key mapping)
+- [x] Touch Piano GPIO initializes on current gpiozero: the private `_name`
+      assignment and the `when_pressed` pair both aborted the key mapping;
+      `DigitalInputDevice.when_deactivated` is the touch (pull-up shorts to
+      ground) and `when_activated` is the lift
 - [x] Timer LED pins are initialized once; a second start no longer logs
       "GPIO17 is already in use"
 - [x] Sessions left `running`/`paused` by a restart are cancelled at boot
@@ -604,6 +606,11 @@ half-baked edges found in a live run on the field Pi.
       longer spills below the bar
 - [x] Dead `TODO: SCREEN` hooks removed from routines; the LCD belongs to the
       mood service and the timer
+- [x] Settings → Lessons & Games offers a copyable AI prompt: one HTML file,
+      inline CSS/JS, Tailwind CDN or plain CSS, Tinko palette as CSS variables,
+      touch-first layout, localStorage, Romanian text
+- [x] A `%` inside a `{% trans %}` msgid translates (Django doubles the sign;
+      the catalogue carries the doubled key)
 
 **Technical Implementation**:
 
