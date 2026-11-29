@@ -17,7 +17,7 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : (n==0 || (n%100 > 0 && n%100 < 20)) ? 1 : 2);\n"
 
 msgid "A class with that name already exists in this year."
-msgstr "Există deja o clasă cu acest nume în acest an."
+msgstr "Există deja o materie cu acest nume în acest an."
 
 msgid "A type with that name already exists."
 msgstr "Există deja un tip cu acest nume."
@@ -29,7 +29,7 @@ msgid "Add"
 msgstr "Adaugă"
 
 msgid "Add a year and a class in the settings before uploading."
-msgstr "Adaugă un an și o clasă în setări înainte de a încărca."
+msgstr "Adaugă un an și o materie în setări înainte de a încărca."
 
 msgid "Add a year first."
 msgstr "Adaugă mai întâi un an."
@@ -41,28 +41,28 @@ msgid "Cancel"
 msgstr "Anulează"
 
 msgid "Cannot delete “%(name)s”: %(count)s classes still use it."
-msgstr "Nu se poate șterge „%(name)s”: încă %(count)s clase îl folosesc."
+msgstr "Nu se poate șterge „%(name)s”: încă %(count)s materii îl folosesc."
 
 msgid "Cannot delete “%(name)s”: %(count)s items still use it."
 msgstr "Nu se poate șterge „%(name)s”: încă %(count)s elemente îl folosesc."
 
 msgid "Class"
-msgstr "Clasă"
+msgstr "Materie"
 
 msgid "Class added."
-msgstr "Clasă adăugată."
+msgstr "Materie adăugată."
 
 msgid "Class deleted."
-msgstr "Clasă ștearsă."
+msgstr "Materie ștearsă."
 
 msgid "Class saved."
-msgstr "Clasă salvată."
+msgstr "Materie salvată."
 
 msgid "Classes"
-msgstr "Clase"
+msgstr "Materii"
 
 msgid "Create a year and a class in the settings before uploading the first item."
-msgstr "Creează un an și o clasă în setări înainte de a încărca primul element."
+msgstr "Creează un an și o materie în setări înainte de a încărca primul element."
 
 msgid "Current file:"
 msgstr "Fișier actual:"
@@ -71,7 +71,7 @@ msgid "Delete"
 msgstr "Șterge"
 
 msgid "Delete this class?"
-msgstr "Ștergi această clasă?"
+msgstr "Ștergi această materie?"
 
 msgid "Delete this item? This cannot be undone."
 msgstr "Ștergi acest element? Această acțiune nu poate fi anulată."
@@ -134,7 +134,7 @@ msgid "Lessons & Games settings"
 msgstr "Setări Lecții și jocuri"
 
 msgid "Lessons and games uploaded for your classes"
-msgstr "Lecții și jocuri încărcate pentru clasele tale"
+msgstr "Lecții și jocuri încărcate pentru materiile tale"
 
 msgid "Move down"
 msgstr "Mută în jos"
@@ -146,10 +146,10 @@ msgid "Needs internet"
 msgstr "Necesită internet"
 
 msgid "No classes in this year yet. Add them in the settings."
-msgstr "Încă nu există clase în acest an. Adaugă-le în setări."
+msgstr "Încă nu există materii în acest an. Adaugă-le în setări."
 
 msgid "No classes."
-msgstr "Nicio clasă."
+msgstr "Nicio materie."
 
 msgid "No types yet."
 msgstr "Încă niciun tip."
@@ -194,10 +194,10 @@ msgid "The file is larger than 10 MB."
 msgstr "Fișierul depășește 10 MB."
 
 msgid "The year this class belongs to"
-msgstr "Anul căruia îi aparține această clasă"
+msgstr "Anul căruia îi aparține această materie"
 
 msgid "This class belongs to another year."
-msgstr "Această clasă aparține altui an."
+msgstr "Această materie aparține altui an."
 
 msgid "This item loads files from: %(hosts)s. It needs internet access."
 msgstr "Acest element încarcă fișiere de la: %(hosts)s. Are nevoie de acces la internet."
@@ -224,7 +224,7 @@ msgid "Upload"
 msgstr "Încarcă"
 
 msgid "Upload single-file HTML lessons and games and browse them by year, class and type"
-msgstr "Încarcă lecții și jocuri HTML într-un singur fișier și răsfoiește-le după an, clasă și tip"
+msgstr "Încarcă lecții și jocuri HTML într-un singur fișier și răsfoiește-le după an, materie și tip"
 
 msgid "Upload a lesson or a game"
 msgstr "Încarcă o lecție sau un joc"
@@ -251,10 +251,10 @@ msgid "Years"
 msgstr "Ani"
 
 msgid "Years, classes, types and the upload shelf"
-msgstr "Ani, clase, tipuri și raftul de încărcări"
+msgstr "Ani, materii, tipuri și raftul de încărcări"
 
 msgid "classes"
-msgstr "clase"
+msgstr "materii"
 
 msgid "items"
 msgstr "elemente"
