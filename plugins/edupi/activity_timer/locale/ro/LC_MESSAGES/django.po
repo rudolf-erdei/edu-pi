@@ -554,3 +554,15 @@ msgstr "Cronometru în desfășurare"
 
 msgid "Timer durations, LED colors and sounds"
 msgstr "Durate de cronometrare, culori LED și sunete"
+
+msgid "Could not start the timer"
+msgstr "Nu s-a putut porni cronometrul"
+
+msgid "Custom timer"
+msgstr "Cronometru personalizat"
+
+msgid "Percentage remaining when the warning colour appears"
+msgstr "Procent rămas când apare culoarea de avertizare"
+
+msgid "Play buzzer sound when this session ends"
+msgstr "Emite semnalul sonor când se termină această sesiune"

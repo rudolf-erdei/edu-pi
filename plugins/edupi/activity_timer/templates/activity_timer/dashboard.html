@@ -274,9 +274,35 @@ function startTimer(configId = null) {
 }
 
 function startQuickTimer() {
-    const duration = document.querySelector('[name="duration_minutes"]').value;
-    // Create a temporary config and start
-    startTimer();
+    const form = document.getElementById('quick-timer-form');
+    const formData = new FormData(form);
+    formData.append('action', 'start');
+
+    fetch('{% url "activity_timer:control" %}', {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}'
+        }
+    })
+    .then(response => response.json().then(data => ({response, data})))
+    .then(({response, data}) => {
+        if (!response.ok || !data.success) {
+            alert('Error: ' + (data.error || '{% trans "Could not start the timer" %}'));
+            return;
+        }
+        updateTimerDisplay(data);
+        updateButtons('running');
+        startStatusCheck();
+
+        const name = document.getElementById('current-config-name');
+        const duration = document.getElementById('current-duration');
+        if (name) { name.textContent = '{% trans "Custom timer" %}'; }
+        if (duration) {
+            duration.textContent = Math.round(data.duration_seconds / 60);
+        }
+    })
+    .catch(error => console.error('Error:', error));
 }
 
 function startWithConfig(configId) {

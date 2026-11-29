@@ -268,6 +268,19 @@ class TimerSession(models.Model):
         help_text=_("Current status of the timer"),
     )
 
+    # Copied from the chosen config, or set directly by the Quick Start form.
+    # A custom timer has no config row, so the session must carry what the end
+    # of the lesson needs: whether to beep, and when the bar turns yellow.
+    enable_buzzer = models.BooleanField(
+        default=True,
+        help_text=_("Play buzzer sound when this session ends"),
+    )
+
+    warning_threshold_percent = models.PositiveIntegerField(
+        default=20,
+        help_text=_("Percentage remaining when the warning colour appears"),
+    )
+
     duration_seconds = models.PositiveIntegerField(
         help_text=_("Total duration in seconds"),
     )
@@ -361,15 +374,16 @@ class TimerSession(models.Model):
 
     def get_current_color(self):
         """Get the current LED color based on progress."""
-        if not self.config:
-            return "#808080"  # Gray
+        start = self.config.led_color_start if self.config else "#00FF00"
+        warning = self.config.led_color_warning if self.config else "#FFFF00"
+        end = self.config.led_color_end if self.config else "#FF0000"
 
         progress = self.get_progress_percent()
         remaining_percent = 100 - progress
 
         if remaining_percent <= 0:
-            return self.config.led_color_end
-        elif remaining_percent <= self.config.warning_threshold_percent:
-            return self.config.led_color_warning
+            return end
+        elif remaining_percent <= self.warning_threshold_percent:
+            return warning
         else:
-            return self.config.led_color_start
+            return start

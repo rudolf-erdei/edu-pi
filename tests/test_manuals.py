@@ -515,3 +515,16 @@ def test_upload_page_reports_server_validation_errors():
     assert "request.responseText" in text
     assert "DOMParser" in text
     assert ".errorlist" in text
+
+
+def test_shelves_show_four_cards_per_row(client):
+    year = Year.objects.create(name="5th year")
+    subject = ClassGroup.objects.create(year=year, name="Math")
+    Manual.objects.create(title="Book", description="D", subject=subject)
+    for url in (
+        reverse("manuals:index"),
+        reverse("manuals:year", args=[year.pk]),
+        reverse("manuals:subject", args=[subject.pk]),
+    ):
+        page = client.get(url).content.decode()
+        assert "lg:grid-cols-4" in page, url

@@ -96,59 +96,101 @@ class TimerControlView(View):
             )
 
     def _start_timer(self, config_id, request, preset_id=None):
-        """Start a new timer session."""
+        """Start a timer, either from a saved config or a quick custom duration.
+
+        The Quick Start form posts ``duration_minutes`` and ``use_buzzer``.
+        Those used to be dropped on the floor — the JavaScript read the field
+        and called the plain start, so the view picked the default config and
+        a typed 5 became the default 10. A posted duration now always means a
+        custom session that carries its own length and buzzer choice.
+        """
+        custom_minutes = None
+        quick_buzzer = True
+        if "duration_minutes" in request.POST:
+            quick = QuickTimerForm(request.POST)
+            if not quick.is_valid():
+                return JsonResponse(
+                    {
+                        "success": False,
+                        "error": "; ".join(
+                            str(error)
+                            for errors in quick.errors.values()
+                            for error in errors
+                        ),
+                    },
+                    status=400,
+                )
+            custom_minutes = quick.cleaned_data["duration_minutes"]
+            quick_buzzer = quick.cleaned_data["use_buzzer"]
+
         config = None
 
-        # If preset_id is provided, create a config from preset
-        if preset_id:
-            preset = get_object_or_404(TimerPreset, id=preset_id, is_active=True)
-            config = TimerConfig.objects.create(
-                name=preset.name,
-                description=preset.description,
-                duration_minutes=preset.duration_minutes,
-                display_color=preset.display_color,
-                led_color_start=preset.led_color_start,
-                led_color_warning=preset.led_color_warning,
-                led_color_end=preset.led_color_end,
-                enable_breathing=preset.enable_breathing,
-                enable_ambient_sound=preset.enable_ambient_sound,
-                is_active=True,
-            )
-        elif config_id:
-            config = get_object_or_404(TimerConfig, id=config_id, is_active=True)
+        if custom_minutes is not None:
+            duration_seconds = custom_minutes * 60
+            enable_buzzer = quick_buzzer
+            warning_threshold = TimerSession._meta.get_field(
+                "warning_threshold_percent"
+            ).default
         else:
-            # Use default config or first active config
-            config = TimerConfig.objects.filter(is_default=True, is_active=True).first()
-            if not config:
-                config = TimerConfig.objects.filter(is_active=True).first()
-
-            if not config:
-                # Create a default config
+            # If preset_id is provided, create a config from preset
+            if preset_id:
+                preset = get_object_or_404(TimerPreset, id=preset_id, is_active=True)
                 config = TimerConfig.objects.create(
-                    name=_("Default Timer"),
-                    duration_minutes=10,
-                    is_default=True,
+                    name=preset.name,
+                    description=preset.description,
+                    duration_minutes=preset.duration_minutes,
+                    display_color=preset.display_color,
+                    led_color_start=preset.led_color_start,
+                    led_color_warning=preset.led_color_warning,
+                    led_color_end=preset.led_color_end,
+                    enable_breathing=preset.enable_breathing,
+                    enable_ambient_sound=preset.enable_ambient_sound,
                     is_active=True,
                 )
+            elif config_id:
+                config = get_object_or_404(TimerConfig, id=config_id, is_active=True)
+            else:
+                # Use default config or first active config
+                config = TimerConfig.objects.filter(
+                    is_default=True, is_active=True
+                ).first()
+                if not config:
+                    config = TimerConfig.objects.filter(is_active=True).first()
+
+                if not config:
+                    # Create a default config
+                    config = TimerConfig.objects.create(
+                        name=_("Default Timer"),
+                        duration_minutes=10,
+                        is_default=True,
+                        is_active=True,
+                    )
+
+            duration_seconds = config.get_duration_seconds()
+            enable_buzzer = config.enable_buzzer
+            warning_threshold = config.warning_threshold_percent
 
         # Check if timer is already running
         if timer_service.is_timer_running():
             timer_service.stop_timer()
 
         # Create new session
-        duration_seconds = config.get_duration_seconds()
         session = TimerSession.objects.create(
             config=config,
             duration_seconds=duration_seconds,
             remaining_seconds=duration_seconds,
+            enable_buzzer=enable_buzzer,
+            warning_threshold_percent=warning_threshold,
         )
 
-        # Initialize GPIO and start timer
+        # Initialize GPIO and start timer. The buzzer sits on GPIO 3 (pin 5);
+        # it was moved off 24 to clear the LCD display, and this call had kept
+        # the old number, so a configured buzzer drove the wrong pin.
         timer_service.initialize_gpio(
             red_pin=17,
             green_pin=27,
             blue_pin=22,
-            buzzer_pin=24,
+            buzzer_pin=3,
             brightness=100,
         )
 
@@ -158,8 +200,14 @@ class TimerControlView(View):
             {
                 "success": True,
                 "session_id": session.id,
+                "status": session.status,
+                "status_display": session.get_status_display(),
                 "duration_seconds": duration_seconds,
                 "remaining_seconds": session.remaining_seconds,
+                "remaining_display": session.get_remaining_display(),
+                "progress_percent": session.get_progress_percent(),
+                "warning_threshold_percent": session.warning_threshold_percent,
+                "enable_buzzer": session.enable_buzzer,
                 "message": _("Timer started"),
             }
         )
@@ -215,6 +263,7 @@ class TimerStatusView(View):
                         "remaining_seconds": session.remaining_seconds,
                         "progress_percent": session.get_progress_percent(),
                         "remaining_display": session.get_remaining_display(),
+                        "warning_threshold_percent": session.warning_threshold_percent,
                         "current_color": session.get_current_color(),
                     },
                 }

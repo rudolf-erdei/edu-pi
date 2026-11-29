@@ -290,11 +290,8 @@ class TimerService:
             # Flash LED red
             self._flash_led("#FF0000", 5)
 
-            # Play buzzer if enabled
-            if (
-                self._active_session.config
-                and self._active_session.config.enable_buzzer
-            ):
+            # Play buzzer if this session asks for it
+            if self._active_session.enable_buzzer:
                 self._play_buzzer()
 
             logger.info("Timer completed")
