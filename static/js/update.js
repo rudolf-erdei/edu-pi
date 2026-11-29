@@ -347,3 +347,7 @@ function formatDate(iso) {
         if (visible) elements.lastUpdateInfo.classList.remove('hidden');
     } catch (e) { /* info display only, never block the tab */ }
 })();
+
+// Opening the Updates tab is the teacher asking whether an update exists, so
+// run the check on load instead of waiting for a second click.
+checkUpdates();

@@ -481,3 +481,14 @@ def test_update_is_running_reads_the_two_files(tmp_path):
         assert views.update_is_running() is False, "a finished run"
         status.write_text(json.dumps({"status": "in_progress"}))
         assert views.update_is_running() is True
+
+
+def test_the_updates_page_checks_as_soon_as_it_opens():
+    """Opening the tab is the teacher asking whether an update exists."""
+    from pathlib import Path
+
+    js = (Path(__file__).resolve().parent.parent / "static/js/update.js").read_text(
+        encoding="utf-8"
+    )
+
+    assert "\ncheckUpdates();" in js, "no automatic check on page load"
