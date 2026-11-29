@@ -74,7 +74,7 @@ class SiteSettings:
             return "boolean"
         elif isinstance(value, (int, float)):
             return "number"
-        elif isinstance(value, dict):
+        elif isinstance(value, (dict, list)):
             return "json"
         else:
             return "text"

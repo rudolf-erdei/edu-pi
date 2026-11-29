@@ -5,6 +5,7 @@ Views for the Tinko core application.
 from django.shortcuts import render
 from django.http import HttpRequest, HttpResponse, JsonResponse, HttpResponseNotAllowed
 from django.views.static import serve as static_serve
+import json
 import subprocess
 from django.utils.translation import gettext_lazy as _
 from django.contrib import messages
@@ -40,12 +41,18 @@ def home_view(request: HttpRequest):
     # Build plugin info with URLs
     plugins_with_urls = []
     for plugin_path, plugin in runtime_plugins.items():
+        # A plugin may keep itself off the dashboard while staying reachable by
+        # URL or through a navbar link it declared.
+        if not getattr(plugin, "show_on_home", True):
+            continue
+
         # Get namespace and convert to URL path
         namespace = plugin.get_namespace()
         url_path = namespace.replace(".", "/")
 
         plugins_with_urls.append(
             {
+                "path": plugin_path,
                 "name": _(plugin.name),
                 "description": _(plugin.description),
                 "version": plugin.version,
@@ -55,6 +62,21 @@ def home_view(request: HttpRequest):
             }
         )
 
+    # Teacher-chosen order, with whatever is new appended by name so an
+    # update never buries a freshly installed app under a remembered list.
+    saved = SiteSettings.get("tinko.home.plugin_order", [])
+    position = (
+        {path: index for index, path in enumerate(saved)}
+        if isinstance(saved, list)
+        else {}
+    )
+    plugins_with_urls.sort(
+        key=lambda item: (
+            position.get(item["path"], len(position)),
+            str(item["name"]),
+        )
+    )
+
     context = {
         "title": "Tinko Dashboard",
         "plugins": plugins_with_urls,
@@ -63,6 +85,43 @@ def home_view(request: HttpRequest):
     }
 
     return render(request, "home.html", context)
+
+
+def home_reorder(request: HttpRequest) -> JsonResponse:
+    """Save the teacher's card order for the dashboard.
+
+    Visible cards only: a plugin hidden from Home cannot be dragged, and a
+    stale path from an uninstalled plugin is dropped when the list is written.
+    The list is validated against what the dashboard is actually showing, so a
+    crafted id cannot write an order for a plugin that is not on it.
+    """
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+
+    try:
+        payload = json.loads(request.body or b"{}")
+    except ValueError:
+        return JsonResponse({"ok": False}, status=400)
+
+    ids = payload.get("ids")
+    if (
+        not isinstance(ids, list)
+        or not all(isinstance(item, str) for item in ids)
+        or len(ids) != len(set(ids))
+    ):
+        return JsonResponse({"ok": False}, status=400)
+
+    plugin_manager.load_all()
+    visible = {
+        path
+        for path, plugin in plugin_manager.get_enabled_plugins().items()
+        if getattr(plugin, "show_on_home", True)
+    }
+    if set(ids) != visible:
+        return JsonResponse({"ok": False}, status=400)
+
+    SiteSettings.set("tinko.home.plugin_order", ids)
+    return JsonResponse({"ok": True})
 
 
 class GlobalSettingsFormImpl(GlobalSettingsForm):

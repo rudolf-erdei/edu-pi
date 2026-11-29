@@ -67,11 +67,6 @@ class Plugin(PluginBase):
             "", include("plugins.edupi.touch_piano.urls"), name="touch_piano"
         )
 
-        # Register admin menu
-        self.register_admin_menu(
-            _("Touch Piano"), "/plugins/edupi/touch_piano/", icon="music"
-        )
-
         # The Settings page links here rather than editing these records itself.
         self.register_settings_tab(
             _("Touch Piano"),

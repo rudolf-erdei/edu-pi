@@ -175,6 +175,22 @@ def test_a_setting_that_looks_like_a_credential_is_not_in_the_manifest(
     assert "tinko.global.api_password" not in manifest["settings"]
 
 
+@pytest.mark.django_db(transaction=True)
+def test_manual_pdfs_are_left_out_while_other_media_travels(backup_home):
+    manuals = backup_home / "media" / "manuals"
+    manuals.mkdir()
+    (manuals / "book.pdf").write_bytes(b"%PDF-1.4")
+
+    _resp, payload = _download(Client())
+    with _archive(payload) as archive:
+        names = set(archive.namelist())
+        manifest = json.loads(archive.read("manifest.json"))
+
+    assert "media/manuals/book.pdf" not in names
+    assert "media/logo.png" in names
+    assert manifest["media"]["files"] == 1
+
+
 # --- cleaning up after the download ---------------------------------------
 
 

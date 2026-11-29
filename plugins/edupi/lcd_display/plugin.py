@@ -64,11 +64,6 @@ class Plugin(PluginBase):
             "", include("plugins.edupi.lcd_display.urls"), name="lcd_display"
         )
 
-        # Register admin menu
-        self.register_admin_menu(
-            _("LCD Display"), "/plugins/edupi/lcd_display/", icon="tv"
-        )
-
         # Auto-initialize LCD display on startup
         #
         # Only in the server. The service file loads the plugins for its

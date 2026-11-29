@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ subject.name }} - {% trans "Manuals" %}{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+  <nav class="text-sm breadcrumbs mb-4">
+    <ul>
+      <li><a href="{% url 'manuals:index' %}">{% trans "Manuals" %}</a></li>
+      <li><a href="{% url 'manuals:year' subject.year_id %}">{{ subject.year.name }}</a></li>
+      <li>{{ subject.name }}</li>
+    </ul>
+  </nav>
+
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+    <h1 class="text-3xl font-bold">{{ subject.name }}</h1>
+    <a href="{% url 'manuals:upload' %}?year={{ subject.year_id }}&subject={{ subject.pk }}" class="btn btn-primary">
+      <i class="fas fa-upload mr-2"></i>
+      {% trans "Upload" %}
+    </a>
+  </div>
+
+  {% if manuals %}
+  <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+    {% for manual in manuals %}
+    <div class="card bg-base-100 shadow-xl">
+      <div class="card-body">
+        <h2 class="card-title">
+          <a href="{% url 'manuals:viewer' manual.pk %}" class="link link-hover">{{ manual.title }}</a>
+        </h2>
+        {% if manual.publisher %}
+        <p class="text-sm text-base-content/60">{{ manual.publisher }}</p>
+        {% endif %}
+        <p class="text-base-content/80">{{ manual.description }}</p>
+        <p class="text-xs text-base-content/50 mt-2">
+          {{ manual.size_bytes|filesizeformat }} · {{ manual.created_at|date:"j M Y" }}
+        </p>
+      </div>
+      <div class="card-actions justify-end px-6 pb-4">
+        <a href="{% url 'manuals:viewer' manual.pk %}" class="btn btn-primary btn-sm">
+          <i class="fas fa-book-open mr-2"></i>
+          {% trans "Read" %}
+        </a>
+        <a href="{% url 'manuals:manual_edit' manual.pk %}" class="btn btn-ghost btn-sm">
+          <i class="fas fa-pen mr-2"></i>
+          {% trans "Edit" %}
+        </a>
+        <form method="post" action="{% url 'manuals:manual_delete' manual.pk %}"
+              onsubmit="return confirm('{% trans "Delete this manual? This cannot be undone." %}')">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-ghost btn-sm text-error">
+            <i class="fas fa-trash mr-2"></i>
+            {% trans "Delete" %}
+          </button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="alert">
+    <span>{% trans "No manuals for this subject yet." %}</span>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

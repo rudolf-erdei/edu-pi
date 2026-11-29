@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ year.name }} - {% trans "Manuals" %}{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+  <nav class="text-sm breadcrumbs mb-4">
+    <ul>
+      <li><a href="{% url 'manuals:index' %}">{% trans "Manuals" %}</a></li>
+      <li>{{ year.name }}</li>
+    </ul>
+  </nav>
+
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+    <h1 class="text-3xl font-bold">{{ year.name }}</h1>
+    {% if subjects %}
+    <a href="{% url 'manuals:upload' %}?year={{ year.pk }}" class="btn btn-primary">
+      <i class="fas fa-upload mr-2"></i>
+      {% trans "Upload" %}
+    </a>
+    {% endif %}
+  </div>
+
+  {% if subjects %}
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    {% for subject in subjects %}
+    <a href="{% url 'manuals:subject' subject.pk %}" class="card bg-base-100 shadow-xl hover:shadow-2xl transition-shadow">
+      <div class="card-body">
+        <h2 class="card-title">{{ subject.name }}</h2>
+        <p class="text-base-content/60">
+          {% if subject.manual_count == 1 %}1 {% trans "manual" %}{% else %}{{ subject.manual_count }} {% trans "manuals" %}{% endif %}
+        </p>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="alert">
+    <span>{% trans "No subjects for this year yet. Add them in Settings → Manuals." %}</span>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

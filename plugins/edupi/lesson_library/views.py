@@ -350,7 +350,9 @@ def class_delete(request, pk):
     if refused:
         return refused
     group = get_object_or_404(ClassGroup, pk=pk)
-    count = group.lessons.count()
+    lesson_count = group.lessons.count()
+    manual_count = group.manuals.count() if hasattr(group, "manuals") else 0
+    count = lesson_count + manual_count
     if count:
         messages.error(
             request,

@@ -512,7 +512,7 @@ Tinko uses an OctoberCMS-inspired plugin system with **automatic discovery**. Pl
             # Register models and URLs
             self.register_model(MyModel)
             self.register_url_pattern('myplugin/', include('plugins.acme.myplugin.urls'))
-            self.register_admin_menu('My Plugin', '/plugins/acme/myplugin/')
+            self.register_nav_item('My Plugin', '/plugins/acme/myplugin/')
             
             # Register settings
             self.register_setting(

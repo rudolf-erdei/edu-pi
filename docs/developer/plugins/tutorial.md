@@ -118,8 +118,8 @@ class Plugin(PluginBase):
             name='weather_station'
         )
         
-        # Register admin menu
-        self.register_admin_menu(
+        # Optional: link it in the navbar too (the Home card is automatic)
+        self.register_nav_item(
             'Weather Station',
             '/plugins/acme/weather_station/',
             icon='thermometer-half'

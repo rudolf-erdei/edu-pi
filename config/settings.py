@@ -213,6 +213,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "django.template.context_processors.i18n",
                 "core.edupi_core.context_processors.site_settings",
+                "core.edupi_core.context_processors.plugin_nav",
             ],
         },
     },

@@ -85,11 +85,6 @@ class Plugin(PluginBase):
             "", include("plugins.edupi.activity_timer.urls"), name="activity_timer"
         )
 
-        # Register admin menu
-        self.register_admin_menu(
-            _("Activity Timer"), "/plugins/edupi/activity_timer/", icon="clock"
-        )
-
         # The Settings page links here rather than editing these records itself.
         self.register_settings_tab(
             _("Activity Timer"),

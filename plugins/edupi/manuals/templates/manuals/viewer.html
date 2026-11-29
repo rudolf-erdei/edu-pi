@@ -1,0 +1,588 @@
+{% extends "base.html" %}
+{% load i18n static %}
+
+{% block title %}{{ manual.title }} - {% trans "Manuals" %}{% endblock %}
+
+{% block extra_css %}
+<style>
+  body { overflow: hidden; }
+  .navbar, .footer { display: none !important; }
+
+  #manual-viewer {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    background: #0b1220;
+    color: #e5e7eb;
+  }
+  .viewer-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 1rem;
+    background: #111827;
+    border-bottom: 1px solid #1f2937;
+    min-height: 3.5rem;
+  }
+  .viewer-title {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .viewer-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .book-frame {
+    position: absolute;
+    inset: 0.75rem 11vw;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+  }
+  .book-page {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fff;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+    overflow: hidden;
+    max-width: 100%;
+    max-height: 100%;
+  }
+  .book-page canvas { display: block; max-width: 100%; }
+  .book-spine {
+    width: 6px;
+    align-self: stretch;
+    background: linear-gradient(90deg, #111827, #374151, #111827);
+    box-shadow: 0 0 12px rgba(0, 0, 0, 0.6);
+  }
+  .book-frame.single .book-spine { display: none; }
+  .turn-button {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 10vw;
+    min-width: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    background: rgba(17, 24, 39, 0.45);
+    color: #f9fafb;
+    font-size: 3rem;
+    cursor: pointer;
+    transition: background 120ms ease;
+    z-index: 10;
+  }
+  .turn-button:hover, .turn-button:focus-visible { background: rgba(17, 24, 39, 0.8); }
+  .turn-button:disabled { opacity: 0.3; cursor: default; }
+  .turn-left { left: 0; }
+  .turn-right { right: 0; }
+  .viewer-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    background: rgba(11, 18, 32, 0.9);
+    z-index: 20;
+    text-align: center;
+    padding: 1rem;
+  }
+  .viewer-spinner {
+    width: 3rem;
+    height: 3rem;
+    border-radius: 9999px;
+    border: 4px solid #374151;
+    border-top-color: #f9fafb;
+    animation: viewer-spin 0.9s linear infinite;
+  }
+  @keyframes viewer-spin { to { transform: rotate(360deg); } }
+  .is-hidden { display: none !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div
+  id="manual-viewer"
+  data-manual-id="{{ manual.pk }}"
+  data-pdf-url="{% url 'manuals:manual_file' manual.pk %}"
+  data-worker-url="{% static 'vendor/pdfjs/pdf.worker.min.js' %}"
+  data-fonts-url="{% get_static_prefix %}vendor/pdfjs/standard_fonts/"
+  data-password-message="{% trans 'This PDF is password-protected and cannot be opened.' %}"
+  data-render-error="{% trans 'This manual could not be opened.' %}"
+  data-spread-label="{% trans 'Spread' %}"
+  data-single-label="{% trans 'Single page' %}"
+>
+  <div class="viewer-toolbar">
+    <a id="btn-back" href="{% url 'manuals:subject' manual.subject_id %}" class="btn btn-ghost btn-sm" title="{% trans 'Back to the subject' %}">
+      <i class="fas fa-arrow-left"></i>
+    </a>
+    <div class="viewer-title">{{ manual.title }}</div>
+    <span id="page-indicator" class="ml-auto text-sm tabular-nums opacity-80"></span>
+    <button id="btn-spread" type="button" class="btn btn-ghost btn-sm">
+      {% trans "Spread" %}
+    </button>
+    <button id="btn-fullscreen" type="button" class="btn btn-ghost btn-sm" title="{% trans 'Fullscreen' %}">
+      <i class="fas fa-expand"></i>
+    </button>
+    <a id="btn-open-pdf" href="{% url 'manuals:manual_file' manual.pk %}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">
+      <i class="fas fa-file-pdf"></i>
+      <span class="hidden sm:inline">{% trans "Open PDF" %}</span>
+    </a>
+  </div>
+
+  <div id="viewer-stage" class="viewer-stage">
+    <button id="btn-prev" type="button" class="turn-button turn-left" aria-label="{% trans 'Previous pages' %}">‹</button>
+    <div id="book" class="book-frame">
+      <div class="book-page book-page-left">
+        <canvas id="page-left"></canvas>
+      </div>
+      <div class="book-spine" aria-hidden="true"></div>
+      <div class="book-page book-page-right">
+        <canvas id="page-right"></canvas>
+      </div>
+    </div>
+    <button id="btn-next" type="button" class="turn-button turn-right" aria-label="{% trans 'Next pages' %}">›</button>
+
+    <div id="loading" class="viewer-overlay">
+      <div class="viewer-spinner" aria-hidden="true"></div>
+      <p>{% trans "Opening the manual..." %}</p>
+    </div>
+
+    <div id="viewer-error" class="viewer-overlay is-hidden">
+      <p id="error-message" class="text-lg"></p>
+      <button id="btn-retry" type="button" class="btn btn-primary">{% trans "Try again" %}</button>
+      <a href="{% url 'manuals:manual_file' manual.pk %}" target="_blank" rel="noopener" class="link">{% trans "Open PDF" %}</a>
+    </div>
+
+    <div id="feature-fallback" class="viewer-overlay is-hidden">
+      <p>{% trans "This browser cannot show the book. Open the PDF instead." %}</p>
+      <a href="{% url 'manuals:manual_file' manual.pk %}" target="_blank" rel="noopener" class="btn btn-primary">
+        {% trans "Open PDF" %}
+      </a>
+    </div>
+  </div>
+</div>
+
+<script src="{% static 'vendor/pdfjs/pdf.min.js' %}"></script>
+<script>
+(function () {
+  var root = document.getElementById('manual-viewer');
+  if (!root) { return; }
+
+  var panel = document.getElementById('viewer-stage');
+  var book = document.getElementById('book');
+  var leftCanvas = document.getElementById('page-left');
+  var rightCanvas = document.getElementById('page-right');
+  var leftPage = leftCanvas.parentElement;
+  var rightPage = rightCanvas.parentElement;
+  var prevButton = document.getElementById('btn-prev');
+  var nextButton = document.getElementById('btn-next');
+  var indicator = document.getElementById('page-indicator');
+  var spreadButton = document.getElementById('btn-spread');
+  var fullscreenButton = document.getElementById('btn-fullscreen');
+  var loading = document.getElementById('loading');
+  var errorBox = document.getElementById('viewer-error');
+  var errorMessage = document.getElementById('error-message');
+  var retryButton = document.getElementById('btn-retry');
+  var fallback = document.getElementById('feature-fallback');
+
+  var manualId = root.getAttribute('data-manual-id');
+  var pdfUrl = root.getAttribute('data-pdf-url');
+  var workerUrl = root.getAttribute('data-worker-url');
+  var fontsUrl = root.getAttribute('data-fonts-url');
+  var passwordMessage = root.getAttribute('data-password-message');
+  var renderError = root.getAttribute('data-render-error');
+  var spreadLabel = root.getAttribute('data-spread-label');
+  var singleLabel = root.getAttribute('data-single-label');
+  var storageKey = 'tinko.manual.' + manualId + '.last';
+  var modeKey = 'tinko.manual.spread';
+
+  var MAX_CACHE_PAGES = 6;
+  var MAX_CACHE_PIXELS = 12 * 1024 * 1024;
+
+  var documentHandle = null;
+  var spreads = [];
+  var spreadIndex = 0;
+  var currentPage = 1;
+  var spreadMode = true;
+  var rendering = false;
+  var cache = new Map();
+  var cacheOrder = [];
+  var resizeTimer = null;
+
+  function storageWorks() {
+    try {
+      var probe = 'tinko.viewer.probe';
+      window.localStorage.setItem(probe, '1');
+      window.localStorage.removeItem(probe);
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function hasViewer() {
+    return !!(window.pdfjsLib && window.ResizeObserver && window.PointerEvent &&
+      window.Worker && storageWorks());
+  }
+
+  function show(element) { element.classList.remove('is-hidden'); }
+  function hide(element) { element.classList.add('is-hidden'); }
+
+  function buildSpreads(pageCount) {
+    var result = [[null, 1]];
+    for (var page = 2; page <= pageCount; page += 2) {
+      result.push([page, page + 1 <= pageCount ? page + 1 : null]);
+    }
+    return result;
+  }
+
+  function firstRealPage(spread) {
+    for (var i = 0; i < spread.length; i++) {
+      if (spread[i]) { return spread[i]; }
+    }
+    return 1;
+  }
+
+  function spreadForPage(page) {
+    for (var i = 0; i < spreads.length; i++) {
+      if (spreads[i].indexOf(page) !== -1) { return i; }
+    }
+    return 0;
+  }
+
+  function restorePosition() {
+    var saved = Number(window.localStorage.getItem(storageKey) || 0);
+    if (saved >= 1 && saved <= documentHandle.numPages) { currentPage = saved; }
+    spreadMode = window.localStorage.getItem(modeKey) !== 'single';
+    if (spreadMode) { spreadIndex = spreadForPage(currentPage); }
+  }
+
+  function savePosition() {
+    try { window.localStorage.setItem(storageKey, String(currentPage)); } catch (error) {}
+  }
+
+  function pageBox(count) {
+    var rect = book.getBoundingClientRect();
+    var gap = count === 2 ? 8 : 0;
+    return {
+      width: Math.max((rect.width - gap) / Math.max(count, 1) - 4, 40),
+      height: Math.max(rect.height - 4, 40)
+    };
+  }
+
+  function pixelRatio() {
+    return Math.min(window.devicePixelRatio || 1, 1.5);
+  }
+
+  async function drawPage(canvas, pageNumber, box) {
+    var page = await documentHandle.getPage(pageNumber);
+    var base = page.getViewport({ scale: 1 });
+    var scale = Math.min(box.width / base.width, box.height / base.height);
+    var quality = pixelRatio();
+    var viewport = page.getViewport({ scale: scale * quality });
+    var cap = Math.min(1, 4096 / Math.max(viewport.width, viewport.height));
+    if (cap < 1) {
+      viewport = page.getViewport({ scale: scale * quality * cap });
+    }
+    canvas.width = Math.max(1, Math.floor(viewport.width));
+    canvas.height = Math.max(1, Math.floor(viewport.height));
+    var context = canvas.getContext('2d');
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: context, viewport: viewport }).promise;
+    return { canvas: canvas, width: canvas.width, height: canvas.height };
+  }
+
+  function trimCache(keep) {
+    var total = 0;
+    cache.forEach(function (entry) {
+      total += entry.canvas.width * entry.canvas.height;
+    });
+    while (cache.size > MAX_CACHE_PAGES || total > MAX_CACHE_PIXELS) {
+      var victim = -1;
+      for (var i = 0; i < cacheOrder.length; i++) {
+        if (keep.indexOf(cacheOrder[i]) === -1) { victim = i; break; }
+      }
+      if (victim === -1) { return; }
+      var pageNumber = cacheOrder.splice(victim, 1)[0];
+      var entry = cache.get(pageNumber);
+      if (entry) {
+        total -= entry.canvas.width * entry.canvas.height;
+        cache.delete(pageNumber);
+      }
+    }
+  }
+
+  async function renderedPage(pageNumber, box) {
+    var cached = cache.get(pageNumber);
+    var boxWidth = Math.round(box.width);
+    var boxHeight = Math.round(box.height);
+    if (cached && cached.boxWidth === boxWidth && cached.boxHeight === boxHeight) {
+      var position = cacheOrder.indexOf(pageNumber);
+      if (position !== -1) { cacheOrder.splice(position, 1); }
+      cacheOrder.push(pageNumber);
+      return cached;
+    }
+    var offscreen = window.document.createElement('canvas');
+    var entry = await drawPage(offscreen, pageNumber, box);
+    entry.boxWidth = boxWidth;
+    entry.boxHeight = boxHeight;
+    cache.set(pageNumber, entry);
+    cacheOrder.push(pageNumber);
+    return entry;
+  }
+
+  function displayPage(canvas, entry) {
+    canvas.width = entry.canvas.width;
+    canvas.height = entry.canvas.height;
+    canvas.style.width = (entry.canvas.width / pixelRatio()) + 'px';
+    canvas.style.height = (entry.canvas.height / pixelRatio()) + 'px';
+    canvas.getContext('2d').drawImage(entry.canvas, 0, 0);
+    show(canvas.parentElement);
+  }
+
+  async function renderSide(canvas, pageNumber, box) {
+    if (!pageNumber) {
+      hide(canvas.parentElement);
+      return;
+    }
+    displayPage(canvas, await renderedPage(pageNumber, box));
+  }
+
+  function updateIndicator() {
+    if (!documentHandle) { return; }
+    var label;
+    if (spreadMode) {
+      var spread = spreads[spreadIndex];
+      var real = spread.filter(function (page) { return page; });
+      label = real.length === 2 ? real[0] + '–' + real[1] : String(real[0]);
+    } else {
+      label = String(currentPage);
+    }
+    indicator.textContent = label + ' / ' + documentHandle.numPages;
+  }
+
+  function syncButtons() {
+    prevButton.disabled = rendering;
+    nextButton.disabled = rendering;
+    if (!documentHandle) { return; }
+    if (spreadMode) {
+      prevButton.disabled = prevButton.disabled || spreadIndex <= 0;
+      nextButton.disabled = nextButton.disabled || spreadIndex >= spreads.length - 1;
+    } else {
+      prevButton.disabled = prevButton.disabled || currentPage <= 1;
+      nextButton.disabled = nextButton.disabled || currentPage >= documentHandle.numPages;
+    }
+  }
+
+  function preloadNext() {
+    if (!documentHandle) { return; }
+    var keep = spreadMode ? spreads[spreadIndex] : [currentPage];
+    var nextPages;
+    if (spreadMode) {
+      var next = spreads[spreadIndex + 1];
+      nextPages = next ? next.filter(function (page) { return page; }) : [];
+    } else if (currentPage < documentHandle.numPages) {
+      nextPages = [currentPage + 1];
+    } else {
+      nextPages = [];
+    }
+    if (!nextPages.length) { return; }
+    window.setTimeout(function () {
+      var box = pageBox(nextPages.length);
+      nextPages.forEach(function (pageNumber) {
+        renderedPage(pageNumber, box).then(function () {
+          trimCache(keep);
+        }).catch(function () {});
+      });
+    }, 80);
+  }
+
+  function renderCurrent() {
+    if (!documentHandle) { return Promise.resolve(); }
+    var run = (async function () {
+      rendering = true;
+      syncButtons();
+      if (spreadMode) {
+        var spread = spreads[spreadIndex];
+        var realPages = spread.filter(function (page) { return page; });
+        book.classList.toggle('single', realPages.length === 1);
+        currentPage = firstRealPage(spread);
+        var box = pageBox(realPages.length);
+        await renderSide(leftCanvas, spread[0], box);
+        await renderSide(rightCanvas, spread[1], box);
+        trimCache(spread);
+      } else {
+        var singleBox = pageBox(1);
+        book.classList.add('single');
+        hide(leftCanvas.parentElement);
+        await renderSide(rightCanvas, currentPage, singleBox);
+        trimCache([currentPage]);
+      }
+      updateIndicator();
+      savePosition();
+      rendering = false;
+      syncButtons();
+      preloadNext();
+    })();
+    return run.catch(function (error) {
+      rendering = false;
+      syncButtons();
+      showError(error);
+    });
+  }
+
+  function goNext() {
+    if (!documentHandle || rendering) { return; }
+    if (spreadMode) {
+      if (spreadIndex >= spreads.length - 1) { return; }
+      spreadIndex += 1;
+    } else if (currentPage >= documentHandle.numPages) {
+      return;
+    } else {
+      currentPage += 1;
+    }
+    renderCurrent();
+  }
+
+  function goPrev() {
+    if (!documentHandle || rendering) { return; }
+    if (spreadMode) {
+      if (spreadIndex <= 0) { return; }
+      spreadIndex -= 1;
+    } else if (currentPage <= 1) {
+      return;
+    } else {
+      currentPage -= 1;
+    }
+    renderCurrent();
+  }
+
+  function setSpreadMode(nextSpreadMode) {
+    if (!documentHandle || spreadMode === nextSpreadMode) { return; }
+    spreadMode = nextSpreadMode;
+    try { window.localStorage.setItem(modeKey, spreadMode ? 'spread' : 'single'); } catch (error) {}
+    if (spreadMode) { spreadIndex = spreadForPage(currentPage); }
+    spreadButton.textContent = spreadMode ? singleLabel : spreadLabel;
+    renderCurrent();
+  }
+
+  function toggleFullscreen() {
+    if (!window.document.documentElement.requestFullscreen) { return; }
+    if (window.document.fullscreenElement) {
+      window.document.exitFullscreen();
+    } else {
+      window.document.documentElement.requestFullscreen();
+    }
+  }
+
+  function showError(error) {
+    hide(loading);
+    errorMessage.textContent = error && error.name === 'PasswordException'
+      ? passwordMessage
+      : renderError;
+    show(errorBox);
+  }
+
+  function showFallback() {
+    hide(loading);
+    prevButton.disabled = true;
+    nextButton.disabled = true;
+    show(fallback);
+  }
+
+  if (!hasViewer()) {
+    showFallback();
+    return;
+  }
+
+  async function loadManual() {
+    hide(errorBox);
+    show(loading);
+    try {
+      documentHandle = await window.pdfjsLib.getDocument({
+        url: pdfUrl,
+        standardFontDataUrl: fontsUrl
+      }).promise;
+      spreads = buildSpreads(documentHandle.numPages);
+      restorePosition();
+      spreadButton.textContent = spreadMode ? singleLabel : spreadLabel;
+      await renderCurrent();
+      hide(loading);
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  prevButton.addEventListener('click', goPrev);
+  nextButton.addEventListener('click', goNext);
+  retryButton.addEventListener('click', loadManual);
+  fullscreenButton.addEventListener('click', toggleFullscreen);
+  spreadButton.addEventListener('click', function () {
+    setSpreadMode(!spreadMode);
+  });
+
+  window.document.addEventListener('keydown', function (event) {
+    if (event.key === 'ArrowRight' || event.key === 'PageDown') {
+      event.preventDefault();
+      goNext();
+    } else if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
+      event.preventDefault();
+      goPrev();
+    } else if (event.key === 'Home' && documentHandle) {
+      event.preventDefault();
+      if (spreadMode) { spreadIndex = 0; } else { currentPage = 1; }
+      renderCurrent();
+    } else if (event.key === 'End' && documentHandle) {
+      event.preventDefault();
+      if (spreadMode) { spreadIndex = spreads.length - 1; } else { currentPage = documentHandle.numPages; }
+      renderCurrent();
+    } else if (event.key === 's') {
+      setSpreadMode(!spreadMode);
+    } else if (event.key === 'f') {
+      toggleFullscreen();
+    }
+  });
+
+  var swipeStart = null;
+  panel.addEventListener('pointerdown', function (event) {
+    swipeStart = event.clientX;
+  });
+  panel.addEventListener('pointerup', function (event) {
+    if (swipeStart === null) { return; }
+    var delta = event.clientX - swipeStart;
+    swipeStart = null;
+    if (delta < -50) {
+      goNext();
+    } else if (delta > 50) {
+      goPrev();
+    }
+  });
+
+  new window.ResizeObserver(function () {
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(function () {
+      cache.clear();
+      cacheOrder = [];
+      if (documentHandle) { renderCurrent(); }
+    }, 150);
+  }).observe(panel);
+
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
+  if (!window.document.documentElement.requestFullscreen) {
+    hide(fullscreenButton);
+  }
+  spreadButton.textContent = singleLabel;
+  loadManual();
+})();
+</script>
+{% endblock %}

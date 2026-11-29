@@ -43,6 +43,14 @@ Each installed plugin appears as a card containing:
 | Description | Brief explanation of what the plugin does |
 | Open Button | Click to launch the plugin interface |
 
+### Reordering App Cards
+
+The order of the cards is yours. Drag a card by the **☰** handle in its top-right
+corner, or use the **↑** / **↓** buttons (which also work on a touch screen).
+The order is saved on the Pi and stays the same for every browser and every
+teacher. A newly installed app is appended after the cards you have already
+arranged, so it does not disappear at the bottom of a remembered list.
+
 ## Apps vs Plugins
 
 Tinko uses two terms interchangeably:

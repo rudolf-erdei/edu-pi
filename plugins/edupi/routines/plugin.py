@@ -98,11 +98,6 @@ class Plugin(PluginBase):
             "", include("plugins.edupi.routines.urls"), name="routines"
         )
 
-        # Register admin menu
-        self.register_admin_menu(
-            _("Routines"), "/plugins/edupi/routines/", icon="microphone"
-        )
-
         # Register settings
         self.register_setting(
             "default_tts_engine",

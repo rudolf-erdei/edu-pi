@@ -1,0 +1,280 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: edu-pi-manuals 1.0.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-29 13:00+0200\n"
+"PO-Revision-Date: 2026-11-29 13:00+0200\n"
+"Last-Translator: Tinko Team\n"
+"Language-Team: Romanian\n"
+"Language: ro\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : (n==0 || (n%100 > 0 && n%100 < 20)) ? 1 : 2);\n"
+
+msgid "A subject with that name already exists in this year."
+msgstr "Există deja o materie cu acest nume în acest an."
+
+msgid "A year with that name already exists."
+msgstr "Există deja un an cu acest nume."
+
+msgid "Add"
+msgstr "Adaugă"
+
+msgid "Add a year and a subject in the settings before uploading."
+msgstr "Adaugă un an și o materie în setări înainte de a încărca."
+
+msgid "Add a year first."
+msgstr "Adaugă mai întâi un an."
+
+msgid "Back to the subject"
+msgstr "Înapoi la materie"
+
+msgid "Browse and read PDF manuals by year and subject"
+msgstr "Răsfoiește și citește manuale PDF pe ani și materii"
+
+msgid "Cancel"
+msgstr "Anulează"
+
+msgid "Cannot delete “%(name)s”: %(count)s items still use it."
+msgstr "Nu se poate șterge „%(name)s”: încă %(count)s elemente îl folosesc."
+
+msgid "Cannot delete “%(name)s”: %(count)s subjects still use it."
+msgstr "Nu se poate șterge „%(name)s”: încă sunt folosite %(count)s materii."
+
+msgid "Current file: %(name)s (%(size)s)"
+msgstr "Fișier actual: %(name)s (%(size)s)"
+
+msgid "Delete"
+msgstr "Șterge"
+
+msgid "Delete this manual? This cannot be undone."
+msgstr "Ștergi acest manual? Acțiunea nu poate fi anulată."
+
+msgid "Delete this subject?"
+msgstr "Ștergi această materie?"
+
+msgid "Delete this year?"
+msgstr "Ștergi acest an?"
+
+msgid "Description"
+msgstr "Descriere"
+
+msgid "Drag a PDF here, or tap to choose it"
+msgstr "Trage un PDF aici sau atinge pentru a-l alege"
+
+msgid "Drag to reorder"
+msgstr "Trage pentru a reordona"
+
+msgid "Edit"
+msgstr "Editează"
+
+msgid "Edit manual"
+msgstr "Editează manualul"
+
+msgid "Free space on the SD card"
+msgstr "Spațiu liber pe cardul SD"
+
+msgid "Fullscreen"
+msgstr "Ecran complet"
+
+msgid "Manual"
+msgstr "Manual"
+
+msgid "Manual PDFs are not included in the System backup; keep your own copy."
+msgstr ""
+"PDF-urile manualelor nu sunt incluse în copia de siguranță a sistemului; "
+"păstrează propria copie."
+
+msgid "Manual deleted."
+msgstr "Manual șters."
+
+msgid "Manual saved."
+msgstr "Manual salvat."
+
+msgid "Manual uploaded."
+msgstr "Manual încărcat."
+
+msgid "Manuals"
+msgstr "Manuale"
+
+msgid "Manuals settings"
+msgstr "Setări manuale"
+
+msgid "Move down"
+msgstr "Mută în jos"
+
+msgid "Move up"
+msgstr "Mută în sus"
+
+msgid "Next pages"
+msgstr "Paginile următoare"
+
+msgid "No manuals for this subject yet."
+msgstr "Nu există manuale pentru această materie."
+
+msgid "No subjects for this year yet. Add them in Settings → Manuals."
+msgstr "Nu există materii pentru acest an. Adaugă-le în Setări → Manuale."
+
+msgid "No subjects."
+msgstr "Nu există materii."
+
+msgid "No years yet."
+msgstr "Încă niciun an."
+
+msgid "No years yet. Add them in Settings → Manuals."
+msgstr "Nu există ani. Adaugă-i în Setări → Manuale."
+
+msgid "Not enough space on the SD card: %(needed)s needed, %(free)s free."
+msgstr ""
+"Spațiu insuficient pe cardul SD: sunt necesari %(needed)s, disponibili "
+"%(free)s."
+
+msgid "One .pdf file, up to 100 MB"
+msgstr "Un fișier .pdf, până la 100 MB"
+
+msgid "Only .pdf files are accepted."
+msgstr "Sunt acceptate doar fișiere .pdf."
+
+msgid "Open PDF"
+msgstr "Deschide PDF"
+
+msgid "Open settings"
+msgstr "Deschide setările"
+
+msgid "Opening the manual..."
+msgstr "Se deschide manualul..."
+
+msgid "PDF file"
+msgstr "Fișier PDF"
+
+msgid "Previous pages"
+msgstr "Paginile anterioare"
+
+msgid "Publisher"
+msgstr "Editura"
+
+msgid "Read"
+msgstr "Citește"
+
+msgid "Rename"
+msgstr "Redenumește"
+
+msgid "Replace PDF (optional)"
+msgstr "Înlocuiește PDF-ul (opțional)"
+
+msgid "Save"
+msgstr "Salvează"
+
+msgid "School manuals filed by year and subject"
+msgstr "Manuale școlare organizate pe ani și materii"
+
+msgid "Settings"
+msgstr "Setări"
+
+msgid "Single page"
+msgstr "O pagină"
+
+msgid "Spread"
+msgstr "Două pagini"
+
+msgid "Storage"
+msgstr "Stocare"
+
+msgid "Subject"
+msgstr "Materie"
+
+msgid "Subject added."
+msgstr "Materie adăugată."
+
+msgid "Subject deleted."
+msgstr "Materie ștearsă."
+
+msgid "Subject saved."
+msgstr "Materie salvată."
+
+msgid "Subjects"
+msgstr "Materii"
+
+msgid "The file is empty."
+msgstr "Fișierul este gol."
+
+msgid "The file is larger than 100 MB."
+msgstr "Fișierul depășește 100 MB."
+
+msgid "The year and subject this manual belongs to"
+msgstr "Anul și materia căreia îi aparține acest manual"
+
+msgid "This PDF is password-protected and cannot be opened."
+msgstr "Acest PDF este protejat cu parolă și nu poate fi deschis."
+
+msgid "This browser cannot show the book. Open the PDF instead."
+msgstr "Acest browser nu poate afișa cartea. Deschide PDF-ul."
+
+msgid "This file is not a PDF. Choose the manual as a .pdf file."
+msgstr "Acest fișier nu este un PDF. Alege manualul ca fișier .pdf."
+
+msgid "This manual could not be opened."
+msgstr "Manualul nu a putut fi deschis."
+
+msgid "This subject belongs to another year."
+msgstr "Această materie aparține altui an."
+
+msgid "Title"
+msgstr "Titlu"
+
+msgid "Total size"
+msgstr "Dimensiune totală"
+
+msgid "Try again"
+msgstr "Încearcă din nou"
+
+msgid "Upload"
+msgstr "Încarcă"
+
+msgid "Upload a manual"
+msgstr "Încarcă un manual"
+
+msgid "Upload failed. Try again."
+msgstr "Încărcarea a eșuat. Încearcă din nou."
+
+msgid "Uploading..."
+msgstr "Se încarcă..."
+
+msgid "Year"
+msgstr "An"
+
+msgid "Year added."
+msgstr "An adăugat."
+
+msgid "Year deleted."
+msgstr "An șters."
+
+msgid "Year saved."
+msgstr "An salvat."
+
+msgid "Years"
+msgstr "Ani"
+
+msgid ""
+"Years and subjects are shared with Lessons & Games. Drag the rows to change "
+"their order; the arrows do the same on a touch screen."
+msgstr ""
+"Anii și materiile sunt comune cu Lecții și jocuri. Trage rândurile pentru a "
+"le reordona; săgețile fac același lucru pe un ecran tactil."
+
+msgid "Years, subjects and the manual shelf"
+msgstr "Ani, materii și raftul de manuale"
+
+msgid "manual"
+msgstr "manual"
+
+msgid "manuals"
+msgstr "manuale"
+
+msgid "subject"
+msgstr "materie"
+
+msgid "subjects"
+msgstr "materii"

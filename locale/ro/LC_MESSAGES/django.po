@@ -530,6 +530,15 @@ msgstr ""
 msgid "Download backup"
 msgstr "Descarcă copia"
 
+msgid "Drag to reorder"
+msgstr "Trage pentru a reordona"
+
+msgid "Move down"
+msgstr "Mută în jos"
+
+msgid "Move up"
+msgstr "Mută în sus"
+
 msgid "Free"
 msgstr "Liber"
 

@@ -505,6 +505,66 @@ made with an AI assistant and find them again by year, class and type.
 **Access**: http://localhost:8000/plugins/edupi/lesson_library/
 
 
+### Feature 14: Manuals ✅
+
+**Priority**: High
+
+**Status**: ✅ **COMPLETED**
+
+**User Story**: As a teacher, I want to file the PDF school manuals I download
+by year and subject and read them as a book on the classroom TV, without
+internet access.
+
+**Acceptance Criteria**:
+
+- [x] Reuse the Lessons & Games `Year` / `ClassGroup` taxonomy; Manuals labels
+      `ClassGroup` as **Subject** and shares the rows, forms and reorder
+      endpoint instead of duplicating them
+- [x] Upload one `.pdf` (case-insensitive) with a required title and
+      description, optional publisher, year and subject; title prefills from
+      the file name
+- [x] Refuse a non-PDF header, an empty file, more than 100 MB, a subject from
+      another year, or an upload that would leave less than 256 MB free; show
+      an XHR upload percentage and let the teacher retry
+- [x] Browse Year → Subject → Manual; cards show title, description, publisher,
+      size and date
+- [x] Read on a 16:9 TV as a book: cover alone, then two-page spreads, big side
+      buttons, arrow/PageUp/PageDown/Home/End keys, swipe, fullscreen,
+      spread/single toggle, page counter, last spread remembered
+- [x] Render with a vendored pdf.js 3.11.174 legacy build (worker and standard
+      fonts included), so no CDN or internet is needed; single-range serving
+      lets rendering start before the PDF finishes downloading
+- [x] Modern Chromium 2019+ viewer baseline with feature detection; a browser
+      that cannot render gets a translated message and an **Open PDF** link
+- [x] Manage years and subjects from Settings → Manuals, including drag/arrow
+      ordering and a storage card (count, total size, free space)
+- [x] Deleting a subject is refused while it holds lessons or manuals, from
+      both settings pages; deleting a manual removes its PDF
+- [x] Manual PDFs are **excluded from System → Backup** (the archive is built
+      in RAM); the teacher documentation says to keep their own copy
+- [x] Every string has a Romanian catalogue entry
+
+**Technical Implementation**:
+
+- App `plugins.edupi.manuals` (label `edupi_manuals`), mounted at
+  `/plugins/edupi/manuals/`; `requires = ["plugins.edupi.lesson_library"]`
+- `Manual(subject FK → edupi_lesson_library.ClassGroup, PROTECT)`; PDFs stored
+  as `manuals/<uuid>.pdf`; `post_delete` removes files for queryset deletes too
+- `files.py` owns the extension, `%PDF-` header, 100 MB and free-space rules;
+  `forms.py` owns the year→subject validation and the required description
+- `manual_file` serves `application/pdf` inline with `nosniff`,
+  `Accept-Ranges: bytes`, single `bytes=` ranges (`206`, `Content-Range`) and
+  `416` for an unsatisfiable range
+- `viewer.html` renders with pdf.js, caps devicePixelRatio at 1.5, caches at
+  most 6 pages / ~12 MP, and stores the last page in `localStorage`
+- Years/subjects CRUD lives on the plugin's config page; ordering POSTs to
+  `lesson_library:reorder` with `kind` `year`/`class`
+- `core/edupi_core/system/backup.py` skips `media/manuals/` in both the zip and
+  the manifest statistics
+
+**Access**: http://localhost:8000/plugins/edupi/manuals/
+
+
 ### Feature 7: Plugin System (OctoberCMS-style) ✅
 
 **Priority**: High
@@ -587,10 +647,10 @@ class Plugin(PluginBase):
         self.register_schedule(interval=300, callback=self.read_sensors)
 
     def register(self):
-        # Register models, URLs, admin panels
+        # Register models, URLs, and (optionally) a navbar link
         self.register_model(WeatherReading)
         self.register_url_pattern('weather/', include('plugins.acme.weatherstation.urls'))
-        self.register_admin_menu('Weather', '/plugins/acme/weather/')
+        self.register_nav_item('Weather', '/plugins/acme/weather/')
 
     def uninstall(self):
         # Cleanup when plugin is disabled/removed

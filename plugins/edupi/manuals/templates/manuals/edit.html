@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Edit" %} {{ manual.title }} - {% trans "Manuals" %}{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8 max-w-3xl">
+  <nav class="text-sm breadcrumbs mb-4">
+    <ul>
+      <li><a href="{% url 'manuals:index' %}">{% trans "Manuals" %}</a></li>
+      <li><a href="{% url 'manuals:year' manual.subject.year_id %}">{{ manual.subject.year.name }}</a></li>
+      <li><a href="{% url 'manuals:subject' manual.subject_id %}">{{ manual.subject.name }}</a></li>
+      <li>{{ manual.title }}</li>
+    </ul>
+  </nav>
+
+  <h1 class="text-3xl font-bold mb-6">{% trans "Edit manual" %}</h1>
+
+  <form method="post" enctype="multipart/form-data" class="space-y-5">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+    <div class="alert alert-error"><span>{{ form.non_field_errors }}</span></div>
+    {% endif %}
+
+    <div class="card bg-base-100 shadow-xl">
+      <div class="card-body space-y-4">
+        <div class="form-control">
+          <label class="label" for="id_title"><span class="label-text font-medium">{% trans "Title" %}</span></label>
+          {{ form.title }}
+          {% if form.title.errors %}<p class="text-error text-sm mt-1">{{ form.title.errors }}</p>{% endif %}
+        </div>
+
+        <div class="form-control">
+          <label class="label" for="id_description"><span class="label-text font-medium">{% trans "Description" %}</span></label>
+          {{ form.description }}
+          {% if form.description.errors %}<p class="text-error text-sm mt-1">{{ form.description.errors }}</p>{% endif %}
+        </div>
+
+        <div class="form-control">
+          <label class="label" for="id_publisher"><span class="label-text font-medium">{% trans "Publisher" %}</span></label>
+          {{ form.publisher }}
+          {% if form.publisher.errors %}<p class="text-error text-sm mt-1">{{ form.publisher.errors }}</p>{% endif %}
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="form-control">
+            <label class="label" for="id_year"><span class="label-text font-medium">{% trans "Year" %}</span></label>
+            {{ form.year }}
+            {% if form.year.errors %}<p class="text-error text-sm mt-1">{{ form.year.errors }}</p>{% endif %}
+          </div>
+          <div class="form-control">
+            <label class="label" for="id_subject"><span class="label-text font-medium">{% trans "Subject" %}</span></label>
+            {{ form.subject }}
+            {% if form.subject.errors %}<p class="text-error text-sm mt-1">{{ form.subject.errors }}</p>{% endif %}
+          </div>
+        </div>
+
+        <div class="form-control">
+          <label class="label" for="id_file"><span class="label-text font-medium">{% trans "Replace PDF (optional)" %}</span></label>
+          <p class="text-sm text-base-content/60 mb-2">
+            {% blocktrans with name=manual.original_filename size=manual.size_bytes|filesizeformat %}Current file: {{ name }} ({{ size }}){% endblocktrans %}
+          </p>
+          {{ form.file }}
+          {% if form.file.errors %}<p class="text-error text-sm mt-1">{{ form.file.errors }}</p>{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="flex justify-end gap-3">
+      <a href="{% url 'manuals:subject' manual.subject_id %}" class="btn btn-ghost">{% trans "Cancel" %}</a>
+      <button type="submit" class="btn btn-primary">{% trans "Save" %}</button>
+    </div>
+  </form>
+</div>
+
+<script>
+(function () {
+  var year = document.getElementById('id_year');
+  var subject = document.getElementById('id_subject');
+  if (!year || !subject) { return; }
+  function syncSubjects() {
+    var value = year.value;
+    var first = null;
+    for (var i = 0; i < subject.options.length; i++) {
+      var option = subject.options[i];
+      var match = !value || option.dataset.year === value;
+      option.hidden = !match;
+      option.disabled = !match;
+      if (match && first === null) { first = option; }
+    }
+    var current = subject.options[subject.selectedIndex];
+    if ((!current || current.hidden) && first) { subject.value = first.value; }
+  }
+  year.addEventListener('change', syncSubjects);
+  syncSubjects();
+})();
+</script>
+{% endblock %}

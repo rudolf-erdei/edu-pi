@@ -38,32 +38,39 @@
     <h2 class="text-2xl font-bold mb-6">{% trans "Available Apps" %}</h2>
 
     {% if plugins %}
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    <div id="app-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
       {% for plugin in plugins %}
-      <a
-        href="{{ plugin.url }}"
-        class="card bg-base-100 shadow-xl hover:shadow-2xl transition-all duration-300 border border-base-300 hover:border-primary cursor-pointer block no-underline text-inherit flex flex-col"
-      >
-        <div class="card-body flex-grow">
-          <h3 class="card-title text-lg">{{ plugin.name }}</h3>
-
-          <p class="text-base-content/70 text-sm mt-2 line-clamp-3">
-            {% if plugin.description %} {{ plugin.description }} {% else %}
-            <span class="text-base-content/40 italic"
-              >{% trans "No description available" %}</span
-            >
-            {% endif %}
-          </p>
+      <div class="relative" data-id="{{ plugin.path }}">
+        <div class="absolute top-2 right-2 z-10 flex items-center gap-1">
+          <button type="button" data-move="up" class="btn btn-ghost btn-xs bg-base-100/90" title="{% trans 'Move up' %}">↑</button>
+          <button type="button" data-move="down" class="btn btn-ghost btn-xs bg-base-100/90" title="{% trans 'Move down' %}">↓</button>
+          <span data-handle draggable="true" class="cursor-move btn btn-ghost btn-xs bg-base-100/90" title="{% trans 'Drag to reorder' %}">☰</span>
         </div>
+        <a
+          href="{{ plugin.url }}"
+          class="card bg-base-100 shadow-xl hover:shadow-2xl transition-all duration-300 border border-base-300 hover:border-primary cursor-pointer block no-underline text-inherit flex flex-col h-full"
+        >
+          <div class="card-body flex-grow">
+            <h3 class="card-title text-lg pr-24">{{ plugin.name }}</h3>
 
-        <div class="card-footer bg-base-200/50 px-6 py-3">
-          <div class="flex justify-between items-center">
-            <div class="badge badge-success badge-sm">{% trans "Active" %}</div>
-            <div class="badge badge-ghost badge-sm">{{ plugin.author }}</div>
-            <div class="badge badge-ghost badge-sm">v{{ plugin.version }}</div>
+            <p class="text-base-content/70 text-sm mt-2 line-clamp-3">
+              {% if plugin.description %} {{ plugin.description }} {% else %}
+              <span class="text-base-content/40 italic"
+                >{% trans "No description available" %}</span
+              >
+              {% endif %}
+            </p>
           </div>
-        </div>
-      </a>
+
+          <div class="card-footer bg-base-200/50 px-6 py-3">
+            <div class="flex justify-between items-center">
+              <div class="badge badge-success badge-sm">{% trans "Active" %}</div>
+              <div class="badge badge-ghost badge-sm">{{ plugin.author }}</div>
+              <div class="badge badge-ghost badge-sm">v{{ plugin.version }}</div>
+            </div>
+          </div>
+        </a>
+      </div>
       {% endfor %}
     </div>
     {% else %}
@@ -146,6 +153,83 @@
       btn.disabled = false;
       error.classList.remove('hidden');
     }
+  });
+})();
+</script>
+
+<script>
+(function () {
+  const grid = document.getElementById('app-grid');
+  if (!grid) return;
+  let dragged = null;
+
+  function csrfToken() {
+    const m = document.cookie.match(/csrftoken=([^;]+)/);
+    return m ? m[1] : '';
+  }
+
+  function ids() {
+    return Array.from(grid.children)
+      .filter(function (item) { return item.dataset && item.dataset.id; })
+      .map(function (item) { return item.dataset.id; });
+  }
+
+  function persist() {
+    fetch('{% url "home_reorder" %}', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrfToken(),
+      },
+      credentials: 'same-origin',
+      body: JSON.stringify({ ids: ids() }),
+    }).then(function (response) {
+      if (!response.ok) { window.location.reload(); }
+    }).catch(function () {
+      window.location.reload();
+    });
+  }
+
+  grid.addEventListener('dragstart', function (event) {
+    const handle = event.target.closest('[data-handle]');
+    if (!handle) return;
+    dragged = handle.closest('[data-id]');
+    event.dataTransfer.effectAllowed = 'move';
+    try { event.dataTransfer.setData('text/plain', dragged.dataset.id); } catch (e) {}
+  });
+
+  grid.addEventListener('dragover', function (event) {
+    if (!dragged) return;
+    event.preventDefault();
+    const over = event.target.closest('[data-id]');
+    if (!over || over === dragged) return;
+    const box = over.getBoundingClientRect();
+    const after = event.clientY > box.top + box.height / 2;
+    grid.insertBefore(dragged, after ? over.nextSibling : over);
+  });
+
+  grid.addEventListener('drop', function (event) {
+    if (!dragged) return;
+    event.preventDefault();
+    persist();
+    dragged = null;
+  });
+
+  grid.addEventListener('dragend', function () { dragged = null; });
+
+  grid.addEventListener('click', function (event) {
+    const button = event.target.closest('[data-move]');
+    if (!button) return;
+    const item = button.closest('[data-id]');
+    if (!item) return;
+    if (button.dataset.move === 'up' && item.previousElementSibling &&
+        item.previousElementSibling.dataset.id) {
+      grid.insertBefore(item, item.previousElementSibling);
+    } else if (button.dataset.move === 'down' && item.nextElementSibling &&
+               item.nextElementSibling.dataset.id) {
+      grid.insertBefore(item.nextElementSibling, item);
+    }
+    persist();
   });
 })();
 </script>

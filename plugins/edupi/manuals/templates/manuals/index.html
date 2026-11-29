@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Manuals" %} - Tinko{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+  <div class="flex flex-wrap items-center justify-between gap-4 mb-8">
+    <div class="flex items-center gap-4">
+      <div class="w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center">
+        <i class="fas fa-book-open text-3xl text-primary"></i>
+      </div>
+      <div>
+        <h1 class="text-3xl font-bold">{% trans "Manuals" %}</h1>
+        <p class="text-base-content/60">{% trans "School manuals filed by year and subject" %}</p>
+      </div>
+    </div>
+    {% if has_subjects %}
+    <a href="{% url 'manuals:upload' %}" class="btn btn-primary btn-lg">
+      <i class="fas fa-upload mr-2"></i>
+      {% trans "Upload" %}
+    </a>
+    {% endif %}
+  </div>
+
+  {% if years %}
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    {% for year in years %}
+    <a href="{% url 'manuals:year' year.pk %}" class="card bg-base-100 shadow-xl hover:shadow-2xl transition-shadow">
+      <div class="card-body">
+        <h2 class="card-title">{{ year.name }}</h2>
+        <p class="text-base-content/60">
+          {% if year.subject_count == 1 %}1 {% trans "subject" %}{% else %}{{ year.subject_count }} {% trans "subjects" %}{% endif %}
+          ·
+          {% if year.manual_count == 1 %}1 {% trans "manual" %}{% else %}{{ year.manual_count }} {% trans "manuals" %}{% endif %}
+        </p>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="alert">
+    <span>
+      {% trans "No years yet. Add them in Settings → Manuals." %}
+      <a href="{% url 'manuals:config' %}" class="link font-semibold">{% trans "Open settings" %}</a>
+    </span>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

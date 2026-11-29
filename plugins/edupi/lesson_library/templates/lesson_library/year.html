@@ -21,7 +21,7 @@
   </div>
 
   {% if classes %}
-  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
     {% for cls in classes %}
     <a href="{% url 'lesson_library:class_group' cls.pk %}" class="card bg-base-100 shadow-xl hover:shadow-2xl transition-shadow">
       <div class="card-body">

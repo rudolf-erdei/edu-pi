@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Upload" %} - {% trans "Manuals" %}{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8 max-w-3xl">
+  <nav class="text-sm breadcrumbs mb-4">
+    <ul>
+      <li><a href="{% url 'manuals:index' %}">{% trans "Manuals" %}</a></li>
+      <li>{% trans "Upload" %}</li>
+    </ul>
+  </nav>
+
+  <h1 class="text-3xl font-bold mb-6">{% trans "Upload a manual" %}</h1>
+
+  <form id="upload-form" method="post" enctype="multipart/form-data" action="{% url 'manuals:upload' %}" class="space-y-5">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+    <div class="alert alert-error">
+      <span>{{ form.non_field_errors }}</span>
+    </div>
+    {% endif %}
+
+    <div class="card bg-base-100 shadow-xl">
+      <div class="card-body">
+        <label for="id_file" id="drop-zone"
+               class="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-base-300 rounded-xl p-8 cursor-pointer hover:border-primary transition-colors">
+          <i class="fas fa-file-pdf text-4xl text-primary"></i>
+          <span class="font-medium">{% trans "Drag a PDF here, or tap to choose it" %}</span>
+          <span class="text-sm text-base-content/60">{% trans "One .pdf file, up to 100 MB" %}</span>
+          <span id="file-name" class="text-sm font-semibold"></span>
+          <span id="file-size" class="text-xs text-base-content/60"></span>
+          <span class="sr-only">{{ form.file.label }}</span>
+          {{ form.file }}
+        </label>
+        {% if form.file.errors %}
+        <p class="text-error text-sm mt-2">{{ form.file.errors }}</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card bg-base-100 shadow-xl">
+      <div class="card-body space-y-4">
+        <div class="form-control">
+          <label class="label" for="id_title"><span class="label-text font-medium">{% trans "Title" %}</span></label>
+          {{ form.title }}
+          {% if form.title.errors %}<p class="text-error text-sm mt-1">{{ form.title.errors }}</p>{% endif %}
+        </div>
+
+        <div class="form-control">
+          <label class="label" for="id_description"><span class="label-text font-medium">{% trans "Description" %}</span></label>
+          {{ form.description }}
+          {% if form.description.errors %}<p class="text-error text-sm mt-1">{{ form.description.errors }}</p>{% endif %}
+        </div>
+
+        <div class="form-control">
+          <label class="label" for="id_publisher"><span class="label-text font-medium">{% trans "Publisher" %}</span></label>
+          {{ form.publisher }}
+          {% if form.publisher.errors %}<p class="text-error text-sm mt-1">{{ form.publisher.errors }}</p>{% endif %}
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="form-control">
+            <label class="label" for="id_year"><span class="label-text font-medium">{% trans "Year" %}</span></label>
+            {{ form.year }}
+            {% if form.year.errors %}<p class="text-error text-sm mt-1">{{ form.year.errors }}</p>{% endif %}
+          </div>
+          <div class="form-control">
+            <label class="label" for="id_subject"><span class="label-text font-medium">{% trans "Subject" %}</span></label>
+            {{ form.subject }}
+            {% if form.subject.errors %}<p class="text-error text-sm mt-1">{{ form.subject.errors }}</p>{% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <progress id="upload-progress" class="progress progress-primary w-full is-hidden" value="0" max="100"></progress>
+    <p id="upload-status" class="text-sm text-base-content/70"></p>
+
+    <div class="flex justify-end gap-3">
+      <a href="{% url 'manuals:index' %}" class="btn btn-ghost">{% trans "Cancel" %}</a>
+      <button id="upload-submit" type="submit" class="btn btn-primary">
+        <i class="fas fa-upload mr-2"></i>
+        {% trans "Upload" %}
+      </button>
+    </div>
+  </form>
+</div>
+
+<script>
+(function () {
+  var form = document.getElementById('upload-form');
+  var input = document.getElementById('id_file');
+  var zone = document.getElementById('drop-zone');
+  var nameLabel = document.getElementById('file-name');
+  var sizeLabel = document.getElementById('file-size');
+  var progress = document.getElementById('upload-progress');
+  var status = document.getElementById('upload-status');
+  var submit = document.getElementById('upload-submit');
+  var year = document.getElementById('id_year');
+  var subject = document.getElementById('id_subject');
+  var uploadingText = "{% trans 'Uploading...' %}";
+  var failedText = "{% trans 'Upload failed. Try again.' %}";
+
+  function describe() {
+    if (!input.files || !input.files.length) {
+      nameLabel.textContent = '';
+      sizeLabel.textContent = '';
+      return;
+    }
+    var file = input.files[0];
+    nameLabel.textContent = file.name;
+    sizeLabel.textContent = (file.size / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  input.addEventListener('change', describe);
+  ['dragenter', 'dragover'].forEach(function (eventName) {
+    zone.addEventListener(eventName, function (event) {
+      event.preventDefault();
+      zone.classList.add('border-primary');
+    });
+  });
+  ['dragleave', 'drop'].forEach(function (eventName) {
+    zone.addEventListener(eventName, function (event) {
+      event.preventDefault();
+      zone.classList.remove('border-primary');
+    });
+  });
+  zone.addEventListener('drop', function (event) {
+    if (!event.dataTransfer || !event.dataTransfer.files.length) { return; }
+    input.files = event.dataTransfer.files;
+    describe();
+  });
+
+  function syncSubjects() {
+    if (!year || !subject) { return; }
+    var value = year.value;
+    var first = null;
+    for (var i = 0; i < subject.options.length; i++) {
+      var option = subject.options[i];
+      var match = !value || option.dataset.year === value;
+      option.hidden = !match;
+      option.disabled = !match;
+      if (match && first === null) { first = option; }
+    }
+    var current = subject.options[subject.selectedIndex];
+    if ((!current || current.hidden) && first) { subject.value = first.value; }
+  }
+  if (year && subject) {
+    year.addEventListener('change', syncSubjects);
+    syncSubjects();
+  }
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    var request = new XMLHttpRequest();
+    var data = new FormData(form);
+    progress.classList.remove('is-hidden');
+    progress.value = 0;
+    submit.disabled = true;
+    status.textContent = uploadingText;
+
+    request.upload.onprogress = function (e) {
+      if (!e.lengthComputable) { return; }
+      var percent = Math.round((e.loaded / e.total) * 100);
+      progress.value = percent;
+      status.textContent = uploadingText + ' ' + percent + '%';
+    };
+
+    request.onload = function () {
+      if (request.status >= 200 && request.status < 400) {
+        window.location.assign(request.responseURL || form.action);
+        return;
+      }
+      submit.disabled = false;
+      var message = failedText;
+      try {
+        var parsed = new DOMParser().parseFromString(request.responseText, 'text/html');
+        var errors = Array.prototype.map.call(
+          parsed.querySelectorAll('.errorlist li, .text-error'),
+          function (node) { return node.textContent.trim(); }
+        ).filter(function (text) { return text; });
+        if (errors.length) { message = errors.join(' '); }
+      } catch (error) {}
+      status.textContent = message;
+    };
+
+    request.onerror = function () {
+      submit.disabled = false;
+      status.textContent = failedText;
+    };
+
+    request.open('POST', form.action);
+    request.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    request.send(data);
+  });
+})();
+</script>
+{% endblock %}

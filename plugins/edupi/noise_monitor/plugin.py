@@ -87,11 +87,6 @@ class Plugin(PluginBase):
             "", include("plugins.edupi.noise_monitor.urls"), name="noise_monitor"
         )
 
-        # Register admin menu
-        self.register_admin_menu(
-            _("Noise Monitor"), "/plugins/edupi/noise_monitor/", icon="volume-2"
-        )
-
         # The Settings page links here rather than editing the records itself.
         self.register_settings_tab(
             _("Noise Monitor"),

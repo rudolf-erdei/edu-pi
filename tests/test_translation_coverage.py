@@ -44,6 +44,7 @@ def test_the_plugins_are_actually_discovered():
         "edupi/activity_timer",
         "edupi/lcd_display",
         "edupi/lesson_library",
+        "edupi/manuals",
         "edupi/noise_monitor",
         "edupi/routines",
         "edupi/touch_piano",

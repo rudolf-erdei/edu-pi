@@ -77,6 +77,23 @@
                     <li><a href="{% url 'settings' %}" class="font-medium">{% trans "Settings" %}</a></li>
                 </ul>
 
+                {% comment %}
+                    Links a plugin declared with register_nav_item(). Most
+                    plugins are reached from their Home card, so this stays
+                    empty unless a teacher needs one from every page.
+                {% endcomment %}
+                {% if plugin_nav_items %}
+                <ul id="plugin-nav" class="menu menu-horizontal px-1">
+                    {% for item in plugin_nav_items %}
+                    <li>
+                        <a href="{{ item.url }}" class="font-medium">
+                            <i class="fas fa-{{ item.icon }} mr-1"></i>{{ item.label }}
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+
                 <!-- Language Selector -->
                 <div class="dropdown dropdown-end ml-4">
                     <label tabindex="0" class="btn btn-ghost btn-circle">

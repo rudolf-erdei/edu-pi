@@ -48,6 +48,12 @@ class PluginBase:
     version: str = "1.0.0"
     icon: str = "puzzle-piece"  # FontAwesome icon name
 
+    #: Whether the plugin gets a card on the teacher dashboard. A plugin that
+    #: sets this to False and declares no nav item stays reachable by URL
+    #: (useful for support plugins, or ones opened from another app) without
+    #: advertising itself.
+    show_on_home: bool = True
+
     # Plugin dependencies - list of plugin names this plugin depends on
     requires: List[str] = []
 
@@ -65,7 +71,7 @@ class PluginBase:
         self._gpio_pins: Dict[str, int] = {}
         self._url_patterns = []
         self._models: List[Type[models.Model]] = []
-        self._admin_menus = []
+        self._nav_items: List[Dict] = []
         self._events: Dict[str, List[Callable]] = {}
         self._schedules: List[Dict] = []
         self._activities: Dict[str, Dict] = {}
@@ -258,22 +264,41 @@ class PluginBase:
         """Get all registered models."""
         return self._models
 
-    # Admin methods
+    # Navigation methods
 
-    def register_admin_menu(self, label: str, url: str, icon: str = "circle") -> None:
-        """
-        Register an admin menu item.
+    def register_nav_item(
+        self,
+        label: str,
+        url: str,
+        icon: str = "circle",
+        order: int = 100,
+    ) -> None:
+        """Declare a link to this plugin in the navbar.
+
+        Optional: most plugins are reached through their Home card. A plugin
+        can declare one or more links when teachers need it from every page,
+        and can set ``show_on_home = False`` to keep the card out of the
+        dashboard.
 
         Args:
-            label: Menu label
-            url: URL path
-            icon: FontAwesome icon name
+            label: Link text, e.g. "Lessons & Games".
+            url: Literal URL path. A path rather than a URL name, because
+                plugin URLs are registered after this runs and ``reverse()``
+                cannot resolve them yet.
+            icon: FontAwesome icon name.
+            order: Lower numbers sit closer to Home; ties sort by label.
         """
-        self._admin_menus.append({"label": label, "url": url, "icon": icon})
+        self._nav_items.append(
+            {"label": label, "url": url, "icon": icon, "order": order}
+        )
+        logger.info(f"Plugin {self.name} registered navbar item: {label}")
 
-    def get_admin_menus(self) -> List[Dict]:
-        """Get all registered admin menus."""
-        return self._admin_menus
+    def get_nav_items(self) -> List[Dict]:
+        """Get the navbar links this plugin declared, in display order."""
+        return sorted(
+            (dict(item) for item in self._nav_items),
+            key=lambda item: (item["order"], str(item["label"])),
+        )
 
     # Event methods
 

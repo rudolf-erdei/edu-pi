@@ -290,18 +290,33 @@ def register(self):
 
 URLs are prefixed: `/plugins/{author}/{plugin_name}/`
 
-### register_admin_menu()
+### Visibility: show_on_home and register_nav_item()
 
-Add admin sidebar menu item.
+Every enabled plugin gets a card on the Home dashboard. Two declarations
+control where else it appears:
 
 ```python
-def register(self):
-    self.register_admin_menu(
-        'My Plugin',
-        '/plugins/acme/myplugin/',
-        icon='star'
-    )
+class Plugin(PluginBase):
+    # Default True. False keeps the plugin out of the dashboard; it stays
+    # reachable by URL (useful for support plugins or ones another app opens).
+    show_on_home = True
+
+    def register(self):
+        # Optional: a link in the navbar, on every page. Most plugins do not
+        # need one — their Home card is the way in.
+        self.register_nav_item(
+            _("My Plugin"),
+            "/plugins/acme/myplugin/",
+            icon="star",
+            order=100,
+        )
 ```
+
+`order` places links relative to Home (lower sits closer); ties sort by label.
+A plugin can be hidden from Home and still declare a navbar link.
+
+**Removed:** `register_admin_menu()` wrote into a list nothing read. Use the
+declarations above instead.
 
 ## Model Methods
 

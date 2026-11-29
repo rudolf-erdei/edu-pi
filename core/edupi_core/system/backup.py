@@ -42,6 +42,20 @@ BACKUP_PREFIX = "tinko-backup-"
 BACKUP_FORMAT = "tinko-backup"
 BACKUP_FORMAT_VERSION = 1
 
+# Manual PDFs are re-uploadable teacher material and can run to gigabytes. The
+# archive is built in tmpfs, which the pre-flight check budgets for the database
+# alone; carrying the manuals would hang or OOM the Pi. They stay on the SD card
+# and the teacher keeps their own copy.
+EXCLUDED_MEDIA_DIRS = ("manuals",)
+
+
+def _is_excluded_media(path: Path, media_root: Path) -> bool:
+    try:
+        parts = path.relative_to(media_root).parts
+    except ValueError:
+        return False
+    return bool(parts) and parts[0] in EXCLUDED_MEDIA_DIRS
+
 # A directory left behind by a download that was cancelled or interrupted. The
 # response cleans up after itself on a completed send; nothing cleans up after
 # one that never finished, except this.
@@ -169,7 +183,7 @@ def _media_stats() -> dict:
     total = 0
     if media_root.exists():
         for path in media_root.rglob("*"):
-            if path.is_file():
+            if path.is_file() and not _is_excluded_media(path, media_root):
                 files += 1
                 total += file_size(path)
     return {
@@ -219,7 +233,7 @@ def _write_zip(destination: Path, snapshot: Path, manifest: dict) -> None:
         archive.write(snapshot, "db.sqlite3")
         if media_root.exists():
             for path in sorted(media_root.rglob("*")):
-                if path.is_file():
+                if path.is_file() and not _is_excluded_media(path, media_root):
                     archive.write(path, f"media/{path.relative_to(media_root).as_posix()}")
         archive.writestr(
             "manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False)

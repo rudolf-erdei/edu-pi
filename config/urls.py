@@ -27,6 +27,7 @@ from core.edupi_core.auth_views import (
 )
 from core.edupi_core.views import (
     home_view,
+    home_reorder,
     serve_media,
     settings_view,
     power_shutdown,
@@ -46,6 +47,8 @@ from core.plugin_system.views import (
 urlpatterns = [
     # Home page - main teacher dashboard
     path("", home_view, name="home"),
+    # Card order on the dashboard (POST + CSRF, validated against what is shown)
+    path("home/reorder/", home_reorder, name="home_reorder"),
     # Language switcher
     path("i18n/", include("django.conf.urls.i18n")),
     # Translation catalog for JavaScript (gettext/ngettext in static JS)
