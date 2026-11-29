@@ -43,6 +43,7 @@ def test_the_plugins_are_actually_discovered():
     assert {_plugin_id(plugin) for plugin in PLUGINS} == {
         "edupi/activity_timer",
         "edupi/lcd_display",
+        "edupi/lesson_library",
         "edupi/noise_monitor",
         "edupi/routines",
         "edupi/touch_piano",

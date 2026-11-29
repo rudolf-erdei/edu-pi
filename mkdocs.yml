@@ -55,6 +55,7 @@ nav:
       - LCD Display: teacher/plugins/lcd-display.md
       - Routines: teacher/plugins/routines.md
       - Touch Piano: teacher/plugins/touch-piano.md
+      - Lessons & Games: teacher/plugins/lesson-library.md
   
   - Developer Guide:
     - Getting Started:

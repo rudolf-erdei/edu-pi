@@ -460,6 +460,51 @@ As a teacher, I want to be able to change the robot's name, so I can adapt it to
 **Access**: http://localhost:8000/settings/
 
 
+### Feature 13: Lessons & Games ✅
+
+**Priority**: High
+
+**Status**: ✅ **COMPLETED** (2026-11-29)
+
+**User Story**: As a teacher, I want to upload single-file HTML lessons and games
+made with an AI assistant and find them again by year, class and type.
+
+**Acceptance Criteria**:
+
+- [x] Upload one `.html`/`.htm` file (drag-and-drop or phone tap-to-pick) with a
+      title (defaulted from the filename), description, year, class and type
+- [x] 10 MB cap; an upload that references external `http(s)` hosts is accepted
+      with a warning naming them, because a classroom LAN may be offline
+- [x] Browse Year → Class → Type → Item; the navbar stays and the item renders
+      in an iframe filling the content area
+- [x] Manage years, the classes inside each year, and the type list on the
+      plugin's own settings page; rows reorder by drag (also across years for
+      classes) or arrow buttons
+- [x] Deleting a year/class/type is refused while something still uses it;
+      deleting an item removes its file
+- [x] Edit an item's labels, move it, or replace its file
+- [x] Files live under `media/lessons/` (gitignored, included in the System
+      backup download); no in-tree storage
+- [x] Plugin pages are open on the LAN — teacher-authored content is trusted,
+      and the iframe is deliberately not sandboxed so games may use
+      `localStorage`
+- [x] Every string has a Romanian catalogue entry
+
+**Technical Implementation**:
+
+- App `plugins.edupi.lesson_library` (label `edupi_lesson_library`), models
+  `Year`, `ClassGroup`, `LessonType`, `Lesson`; `post_delete` removes files for
+  queryset deletes and cascades as well
+- `files.py` owns the extension/size rules and the external-host scan;
+  `Lesson.file` is stored as `lessons/<uuid>.html`
+- `item_play` serves the file as `text/html; charset=utf-8` with `nosniff` and
+  `X-Frame-Options: SAMEORIGIN` (Django's default `DENY` would blank the iframe)
+- `config/reorder/` accepts a JSON id list, validates it against the list it
+  claims, and rewrites `sort_order` to `0..n-1`
+
+**Access**: http://localhost:8000/plugins/edupi/lesson_library/
+
+
 ### Feature 7: Plugin System (OctoberCMS-style) ✅
 
 **Priority**: High

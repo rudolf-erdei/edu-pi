@@ -1,0 +1,490 @@
+"""Views for the Lessons & Games plugin."""
+
+import json
+import os
+
+from django.contrib import messages
+from django.db import IntegrityError, transaction
+from django.db.models import Count, Q
+from django.http import (
+    FileResponse,
+    Http404,
+    HttpResponseNotAllowed,
+    JsonResponse,
+)
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.translation import gettext
+from django.utils.translation import gettext_lazy as _
+from django.views import View
+from django.views.generic import DetailView, TemplateView
+
+from .forms import (
+    ClassGroupForm,
+    LessonEditForm,
+    LessonTypeForm,
+    LessonUploadForm,
+    YearForm,
+)
+from .models import ClassGroup, Lesson, LessonType, Year
+
+
+class IndexView(TemplateView):
+    """The shelf: every year with how much is filed under it."""
+
+    template_name = "lesson_library/index.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["years"] = Year.objects.annotate(
+            class_count=Count("classes", distinct=True),
+            lesson_count=Count("classes__lessons", distinct=True),
+        )
+        # Until a year and a class exist, an upload has nowhere to go; the page
+        # points at the config page instead of offering a form that cannot work.
+        context["has_classes"] = ClassGroup.objects.exists()
+        return context
+
+
+class YearView(DetailView):
+    """One year: its classes."""
+
+    model = Year
+    template_name = "lesson_library/year.html"
+    context_object_name = "year"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["classes"] = self.object.classes.annotate(
+            lesson_count=Count("lessons")
+        )
+        return context
+
+
+class ClassGroupView(DetailView):
+    """One class: its items, filterable by type."""
+
+    model = ClassGroup
+    template_name = "lesson_library/class_group.html"
+    context_object_name = "class_group"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["types"] = LessonType.objects.annotate(
+            count=Count(
+                "lessons", filter=Q(lessons__class_group=self.object)
+            )
+        )
+        selected = self.request.GET.get("type")
+        selected_type = int(selected) if selected and selected.isdigit() else None
+        lessons = self.object.lessons.select_related("lesson_type")
+        if selected_type is not None:
+            lessons = lessons.filter(lesson_type_id=selected_type)
+        context["lessons"] = lessons
+        context["selected_type"] = selected_type
+        context["total_count"] = self.object.lessons.count()
+        return context
+
+
+class ItemView(DetailView):
+    """One item: its breadcrumb and the uploaded document in an iframe."""
+
+    model = Lesson
+    template_name = "lesson_library/item.html"
+    context_object_name = "lesson"
+
+
+def item_play(request, pk):
+    """Serve the uploaded file itself.
+
+    `X-Frame-Options: SAMEORIGIN` is set here because Django's clickjacking
+    middleware defaults to DENY, which would leave the item page's iframe
+    blank. The file is teacher-authored and trusted (no sandbox by decision),
+    but `nosniff` keeps a browser from reinterpreting it as another type.
+    """
+    lesson = get_object_or_404(Lesson, pk=pk)
+    path = lesson.file.path if lesson.file else ""
+    if not path or not os.path.exists(path):
+        raise Http404("The uploaded file is missing")
+    response = FileResponse(
+        open(path, "rb"), content_type="text/html; charset=utf-8"
+    )
+    response["X-Content-Type-Options"] = "nosniff"
+    response["X-Frame-Options"] = "SAMEORIGIN"
+    return response
+
+
+class ItemEditView(View):
+    """Change an item's labels or replace its file."""
+
+    template_name = "lesson_library/item_edit.html"
+
+    def get_lesson(self) -> Lesson:
+        return get_object_or_404(Lesson, pk=self.kwargs["pk"])
+
+    def get(self, request, pk):
+        lesson = self.get_lesson()
+        form = LessonEditForm(
+            initial={
+                "title": lesson.title,
+                "description": lesson.description,
+                "year": lesson.class_group.year_id,
+                "class_group": lesson.class_group_id,
+                "lesson_type": lesson.lesson_type_id,
+            }
+        )
+        return render(request, self.template_name, {"lesson": lesson, "form": form})
+
+    def post(self, request, pk):
+        lesson = self.get_lesson()
+        form = LessonEditForm(request.POST, request.FILES)
+        if not form.is_valid():
+            return render(
+                request, self.template_name, {"lesson": lesson, "form": form},
+                status=400,
+            )
+
+        cleaned = form.cleaned_data
+        replacement = cleaned.get("file")
+        old_file = lesson.file if replacement else None
+
+        with transaction.atomic():
+            lesson.title = cleaned["title"]
+            lesson.description = cleaned["description"]
+            lesson.class_group = cleaned["class_group"]
+            lesson.lesson_type = cleaned["lesson_type"]
+            if replacement:
+                lesson.file = replacement
+                lesson.original_filename = replacement.name
+                lesson.size_bytes = replacement.size
+                lesson.external_refs = form.external_hosts
+            lesson.save()
+
+        if old_file:
+            # Deleted only after the new file is safely stored, so a failed
+            # save cannot leave the item pointing at nothing.
+            old_file.delete(save=False)
+
+        messages.success(request, _("Item saved."))
+        return redirect("lesson_library:class_group", pk=lesson.class_group_id)
+
+
+def item_delete(request, pk):
+    """Delete one item; its file goes with it through the post_delete signal."""
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    lesson = get_object_or_404(Lesson, pk=pk)
+    group_id = lesson.class_group_id
+    lesson.delete()
+    messages.success(request, _("Item deleted."))
+    return redirect("lesson_library:class_group", pk=group_id)
+
+
+class UploadView(View):
+    """Upload one HTML file with the labels that lead back to it."""
+
+    template_name = "lesson_library/upload.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        # An upload cannot be filed until a year and a class exist, so the form
+        # is not shown at all — its selects would both be empty.
+        if not ClassGroup.objects.exists():
+            messages.error(
+                request,
+                _("Add a year and a class in the settings before uploading."),
+            )
+            return redirect("lesson_library:config")
+        return super().dispatch(request, *args, **kwargs)
+
+    def get(self, request):
+        initial = {}
+        year = request.GET.get("year", "")
+        group = request.GET.get("class_group") or request.GET.get("class", "")
+        if year.isdigit():
+            initial["year"] = int(year)
+        if group.isdigit():
+            initial["class_group"] = int(group)
+        return render(request, self.template_name, {"form": LessonUploadForm(initial=initial)})
+
+    def post(self, request):
+        form = LessonUploadForm(request.POST, request.FILES)
+        if not form.is_valid():
+            return render(
+                request, self.template_name, {"form": form}, status=400
+            )
+
+        cleaned = form.cleaned_data
+        uploaded = cleaned["file"]
+        lesson = Lesson(
+            title=cleaned["title"],
+            description=cleaned["description"],
+            class_group=cleaned["class_group"],
+            lesson_type=cleaned["lesson_type"],
+            original_filename=uploaded.name,
+            size_bytes=uploaded.size,
+            external_refs=form.external_hosts,
+        )
+        lesson.file = uploaded
+        lesson.save()
+
+        messages.success(request, _("Item uploaded."))
+        if form.external_hosts:
+            messages.warning(
+                request,
+                _(
+                    "This item loads files from: %(hosts)s. "
+                    "It needs internet access."
+                )
+                % {"hosts": ", ".join(form.external_hosts)},
+            )
+        return redirect("lesson_library:class_group", pk=lesson.class_group_id)
+
+
+class ConfigView(TemplateView):
+    """Manage years, the classes inside them, and the type list."""
+
+    template_name = "lesson_library/config.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["years"] = Year.objects.prefetch_related("classes")
+        context["types"] = LessonType.objects.all()
+        context["year_form"] = YearForm()
+        context["class_form"] = ClassGroupForm()
+        context["type_form"] = LessonTypeForm()
+        return context
+
+
+def _next_sort(queryset) -> int:
+    """The order a new row gets: last place."""
+    last = queryset.order_by("-sort_order").values_list("sort_order", flat=True).first()
+    return 0 if last is None else last + 1
+
+
+def _require_post(request):
+    return None if request.method == "POST" else HttpResponseNotAllowed(["POST"])
+
+
+def year_add(request):
+    refused = _require_post(request)
+    if refused:
+        return refused
+    form = YearForm(request.POST)
+    if form.is_valid():
+        year = form.save(commit=False)
+        year.sort_order = _next_sort(Year.objects.all())
+        year.save()
+        messages.success(request, _("Year added."))
+    else:
+        messages.error(request, _("A year with that name already exists."))
+    return redirect("lesson_library:config")
+
+
+def year_rename(request, pk):
+    refused = _require_post(request)
+    if refused:
+        return refused
+    year = get_object_or_404(Year, pk=pk)
+    form = YearForm(request.POST, instance=year)
+    if form.is_valid():
+        form.save()
+        messages.success(request, _("Year saved."))
+    else:
+        messages.error(request, _("A year with that name already exists."))
+    return redirect("lesson_library:config")
+
+
+def year_delete(request, pk):
+    refused = _require_post(request)
+    if refused:
+        return refused
+    year = get_object_or_404(Year, pk=pk)
+    count = year.classes.count()
+    if count:
+        messages.error(
+            request,
+            gettext("Cannot delete “%(name)s”: %(count)s classes still use it.")
+            % {"name": year.name, "count": count},
+        )
+    else:
+        year.delete()
+        messages.success(request, _("Year deleted."))
+    return redirect("lesson_library:config")
+
+
+def class_add(request):
+    refused = _require_post(request)
+    if refused:
+        return refused
+    form = ClassGroupForm(request.POST)
+    if form.is_valid():
+        group = form.save(commit=False)
+        group.sort_order = _next_sort(group.year.classes.all())
+        group.save()
+        messages.success(request, _("Class added."))
+    else:
+        messages.error(request, _("A class with that name already exists in this year."))
+    return redirect("lesson_library:config")
+
+
+def class_rename(request, pk):
+    refused = _require_post(request)
+    if refused:
+        return refused
+    group = get_object_or_404(ClassGroup, pk=pk)
+    previous_year_id = group.year_id
+    form = ClassGroupForm(request.POST, instance=group)
+    if form.is_valid():
+        group = form.save(commit=False)
+        if group.year_id != previous_year_id:
+            # Moved to another year: it joins the end of its new list.
+            group.sort_order = _next_sort(group.year.classes.all())
+        group.save()
+        messages.success(request, _("Class saved."))
+    else:
+        messages.error(request, _("A class with that name already exists in this year."))
+    return redirect("lesson_library:config")
+
+
+def class_delete(request, pk):
+    refused = _require_post(request)
+    if refused:
+        return refused
+    group = get_object_or_404(ClassGroup, pk=pk)
+    count = group.lessons.count()
+    if count:
+        messages.error(
+            request,
+            gettext("Cannot delete “%(name)s”: %(count)s items still use it.")
+            % {"name": group.name, "count": count},
+        )
+    else:
+        group.delete()
+        messages.success(request, _("Class deleted."))
+    return redirect("lesson_library:config")
+
+
+def type_add(request):
+    refused = _require_post(request)
+    if refused:
+        return refused
+    form = LessonTypeForm(request.POST)
+    if form.is_valid():
+        lesson_type = form.save(commit=False)
+        lesson_type.sort_order = _next_sort(LessonType.objects.all())
+        lesson_type.save()
+        messages.success(request, _("Type added."))
+    else:
+        messages.error(request, _("A type with that name already exists."))
+    return redirect("lesson_library:config")
+
+
+def type_rename(request, pk):
+    refused = _require_post(request)
+    if refused:
+        return refused
+    lesson_type = get_object_or_404(LessonType, pk=pk)
+    form = LessonTypeForm(request.POST, instance=lesson_type)
+    if form.is_valid():
+        form.save()
+        messages.success(request, _("Type saved."))
+    else:
+        messages.error(request, _("A type with that name already exists."))
+    return redirect("lesson_library:config")
+
+
+def type_delete(request, pk):
+    refused = _require_post(request)
+    if refused:
+        return refused
+    lesson_type = get_object_or_404(LessonType, pk=pk)
+    count = lesson_type.lessons.count()
+    if count:
+        messages.error(
+            request,
+            gettext("Cannot delete “%(name)s”: %(count)s items still use it.")
+            % {"name": lesson_type.name, "count": count},
+        )
+    else:
+        lesson_type.delete()
+        messages.success(request, _("Type deleted."))
+    return redirect("lesson_library:config")
+
+
+def reorder(request):
+    """Save a new order, and for classes the list they were dropped into."""
+    refused = _require_post(request)
+    if refused:
+        return refused
+
+    try:
+        payload = json.loads(request.body or b"{}")
+    except ValueError:
+        return JsonResponse({"ok": False}, status=400)
+
+    kind = payload.get("kind")
+    ids = payload.get("ids")
+    if (
+        kind not in {"year", "class", "type"}
+        or not isinstance(ids, list)
+        or not all(isinstance(value, int) for value in ids)
+        or len(ids) != len(set(ids))
+    ):
+        return JsonResponse({"ok": False}, status=400)
+
+    if kind == "class":
+        year_id = payload.get("year")
+        if not isinstance(year_id, int):
+            return JsonResponse({"ok": False}, status=400)
+        target = get_object_or_404(Year, pk=year_id)
+        groups = list(ClassGroup.objects.filter(pk__in=ids))
+        if len(groups) != len(ids):
+            return JsonResponse({"ok": False}, status=400)
+
+        # The same subject may live under several years, but not twice under
+        # one. Dragging a class into a year that already has that name would
+        # hit the unique constraint and 500; say so instead.
+        names = {group.name for group in groups}
+        clash = (
+            ClassGroup.objects.filter(year=target, name__in=names)
+            .exclude(pk__in=ids)
+            .exists()
+        )
+        if clash:
+            return JsonResponse(
+                {
+                    "ok": False,
+                    "error": gettext(
+                        "A class with that name already exists in this year."
+                    ),
+                },
+                status=409,
+            )
+
+        order = {pk: index for index, pk in enumerate(ids)}
+        for group in groups:
+            group.year = target
+            group.sort_order = order[group.pk]
+        try:
+            ClassGroup.objects.bulk_update(groups, ["year", "sort_order"])
+        except IntegrityError:
+            return JsonResponse(
+                {
+                    "ok": False,
+                    "error": gettext(
+                        "A class with that name already exists in this year."
+                    ),
+                },
+                status=409,
+            )
+        return JsonResponse({"ok": True})
+
+    model = Year if kind == "year" else LessonType
+    expected = set(model.objects.values_list("pk", flat=True))
+    if set(ids) != expected:
+        return JsonResponse({"ok": False}, status=400)
+    objects = list(model.objects.filter(pk__in=ids))
+    order = {pk: index for index, pk in enumerate(ids)}
+    for obj in objects:
+        obj.sort_order = order[obj.pk]
+    model.objects.bulk_update(objects, ["sort_order"])
+    return JsonResponse({"ok": True})

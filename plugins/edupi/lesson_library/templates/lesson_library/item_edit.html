@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Edit item" %} - {% trans "Lessons & Games" %}{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8 max-w-3xl">
+  <nav class="text-sm breadcrumbs mb-4">
+    <ul>
+      <li><a href="{% url 'lesson_library:index' %}">{% trans "Lessons & Games" %}</a></li>
+      <li><a href="{% url 'lesson_library:year' lesson.class_group.year.pk %}">{{ lesson.class_group.year.name }}</a></li>
+      <li><a href="{% url 'lesson_library:class_group' lesson.class_group.pk %}">{{ lesson.class_group.name }}</a></li>
+      <li><a href="{% url 'lesson_library:item' lesson.pk %}">{{ lesson.title }}</a></li>
+      <li>{% trans "Edit" %}</li>
+    </ul>
+  </nav>
+
+  <h1 class="text-3xl font-bold mb-6">{% trans "Edit item" %}</h1>
+
+  <form method="post" enctype="multipart/form-data" class="space-y-5">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+    <div class="alert alert-error"><span>{{ form.non_field_errors }}</span></div>
+    {% endif %}
+
+    <div class="card bg-base-100 shadow-xl">
+      <div class="card-body space-y-4">
+        <div class="form-control">
+          <label class="label" for="id_title"><span class="label-text font-medium">{% trans "Title" %}</span></label>
+          {{ form.title }}
+          {% if form.title.errors %}<p class="text-error text-sm mt-1">{{ form.title.errors }}</p>{% endif %}
+        </div>
+
+        <div class="form-control">
+          <label class="label" for="id_description"><span class="label-text font-medium">{% trans "Description" %}</span></label>
+          {{ form.description }}
+          {% if form.description.errors %}<p class="text-error text-sm mt-1">{{ form.description.errors }}</p>{% endif %}
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="form-control">
+            <label class="label" for="id_year"><span class="label-text font-medium">{% trans "Year" %}</span></label>
+            {{ form.year }}
+            {% if form.year.errors %}<p class="text-error text-sm mt-1">{{ form.year.errors }}</p>{% endif %}
+          </div>
+          <div class="form-control">
+            <label class="label" for="id_class_group"><span class="label-text font-medium">{% trans "Class" %}</span></label>
+            {{ form.class_group }}
+            {% if form.class_group.errors %}<p class="text-error text-sm mt-1">{{ form.class_group.errors }}</p>{% endif %}
+          </div>
+          <div class="form-control">
+            <label class="label" for="id_lesson_type"><span class="label-text font-medium">{% trans "Type" %}</span></label>
+            {{ form.lesson_type }}
+            {% if form.lesson_type.errors %}<p class="text-error text-sm mt-1">{{ form.lesson_type.errors }}</p>{% endif %}
+          </div>
+        </div>
+
+        <div class="form-control">
+          <label class="label" for="id_file"><span class="label-text font-medium">{% trans "Replace file (optional)" %}</span></label>
+          <p class="text-sm text-base-content/60 mb-2">
+            {% trans "Current file:" %} {{ lesson.original_filename }} ({{ lesson.size_bytes }} B)
+          </p>
+          {{ form.file }}
+          {% if form.file.errors %}<p class="text-error text-sm mt-1">{{ form.file.errors }}</p>{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <button type="submit" form="delete-form" class="btn btn-error btn-outline"
+              onclick="return confirm('{% trans "Delete this item? This cannot be undone." %}')">
+        <i class="fas fa-trash mr-2"></i>
+        {% trans "Delete" %}
+      </button>
+      <div class="flex gap-3">
+        <a href="{% url 'lesson_library:class_group' lesson.class_group.pk %}" class="btn btn-ghost">{% trans "Cancel" %}</a>
+        <button type="submit" class="btn btn-primary">
+          <i class="fas fa-save mr-2"></i>
+          {% trans "Save" %}
+        </button>
+      </div>
+    </div>
+  </form>
+
+  <form id="delete-form" method="post" action="{% url 'lesson_library:item_delete' lesson.pk %}" class="hidden">
+    {% csrf_token %}
+  </form>
+</div>
+
+<script>
+(function () {
+  var year = document.getElementById('id_year');
+  var klass = document.getElementById('id_class_group');
+  function syncClasses() {
+    var value = year.value;
+    var first = null;
+    for (var i = 0; i < klass.options.length; i++) {
+      var option = klass.options[i];
+      var match = !value || option.dataset.year === value;
+      option.hidden = !match;
+      option.disabled = !match;
+      if (match && first === null) { first = option; }
+    }
+    var current = klass.options[klass.selectedIndex];
+    if ((!current || current.hidden) && first) { klass.value = first.value; }
+  }
+  if (year && klass) {
+    year.addEventListener('change', syncClasses);
+    syncClasses();
+  }
+})();
+</script>
+{% endblock %}

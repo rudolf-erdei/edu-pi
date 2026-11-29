@@ -395,6 +395,12 @@ STATICFILES_DIRS = [
     BASE_DIR / "static",
 ]
 STORAGES = {
+    # Explicitly naming one alias replaces Django's default map, so the
+    # media storage must be declared too: without it every FileField save
+    # (uploaded lesson, generated audio) raises InvalidStorageError on the Pi.
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },

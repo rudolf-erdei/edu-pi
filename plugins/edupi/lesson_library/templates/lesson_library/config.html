@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Lessons & Games settings" %} - Tinko{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+  <nav class="text-sm breadcrumbs mb-4">
+    <ul>
+      <li><a href="{% url 'lesson_library:index' %}">{% trans "Lessons & Games" %}</a></li>
+      <li>{% trans "Settings" %}</li>
+    </ul>
+  </nav>
+
+  <h1 class="text-3xl font-bold mb-2">{% trans "Lessons & Games settings" %}</h1>
+  <p class="text-base-content/60 mb-6">
+    {% trans "Drag the rows to change their order. The arrows do the same on a touch screen." %}
+  </p>
+
+  <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
+
+    <!-- Years -->
+    <div class="card bg-base-100 shadow-xl">
+      <div class="card-body">
+        <h2 class="card-title">{% trans "Years" %}</h2>
+
+        <form method="post" action="{% url 'lesson_library:year_add' %}" class="flex gap-2 mt-2">
+          {% csrf_token %}
+          {{ year_form.name }}
+          <button type="submit" class="btn btn-primary btn-sm">{% trans "Add" %}</button>
+        </form>
+
+        <ul id="year-list" data-kind="year" class="space-y-2 mt-4">
+          {% for year in years %}
+          <li data-id="{{ year.pk }}" class="rounded-lg bg-base-200 p-3 space-y-2">
+            <div class="flex items-center gap-2">
+              <span data-handle draggable="true" class="cursor-move text-base-content/50" title="{% trans 'Drag to reorder' %}">☰</span>
+              <span class="font-semibold">{{ year.name }}</span>
+              <span class="badge badge-ghost">{{ year.classes.count }} {% trans "classes" %}</span>
+              <span class="ml-auto flex gap-1">
+                <button type="button" data-move="up" class="btn btn-ghost btn-xs" title="{% trans 'Move up' %}">↑</button>
+                <button type="button" data-move="down" class="btn btn-ghost btn-xs" title="{% trans 'Move down' %}">↓</button>
+              </span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <form method="post" action="{% url 'lesson_library:year_rename' year.pk %}" class="flex gap-2 flex-1">
+                {% csrf_token %}
+                <input type="text" name="name" value="{{ year.name }}" maxlength="100" class="input input-bordered input-sm flex-1">
+                <button type="submit" class="btn btn-ghost btn-sm">{% trans "Rename" %}</button>
+              </form>
+              <form method="post" action="{% url 'lesson_library:year_delete' year.pk %}"
+                    onsubmit="return confirm('{% trans "Delete this year?" %}')">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-ghost btn-sm text-error">{% trans "Delete" %}</button>
+              </form>
+            </div>
+          </li>
+          {% empty %}
+          <li class="text-sm text-base-content/60">{% trans "No years yet." %}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    <!-- Classes -->
+    <div class="card bg-base-100 shadow-xl">
+      <div class="card-body">
+        <h2 class="card-title">{% trans "Classes" %}</h2>
+
+        <form method="post" action="{% url 'lesson_library:class_add' %}" class="flex flex-wrap gap-2 mt-2">
+          {% csrf_token %}
+          {{ class_form.name }}
+          {{ class_form.year }}
+          <button type="submit" class="btn btn-primary btn-sm">{% trans "Add" %}</button>
+        </form>
+
+        <div class="space-y-4 mt-4">
+          {% for year in years %}
+          <div>
+            <h3 class="font-semibold text-sm text-base-content/70 mb-1">{{ year.name }}</h3>
+            <ul class="class-list space-y-2" data-kind="class" data-year="{{ year.pk }}">
+              {% for cls in year.classes.all %}
+              <li data-id="{{ cls.pk }}" class="rounded-lg bg-base-200 p-3 space-y-2">
+                <div class="flex items-center gap-2">
+                  <span data-handle draggable="true" class="cursor-move text-base-content/50" title="{% trans 'Drag to reorder' %}">☰</span>
+                  <span class="font-semibold">{{ cls.name }}</span>
+                  <span class="badge badge-ghost">{{ cls.lessons.count }} {% trans "items" %}</span>
+                  <span class="ml-auto flex gap-1">
+                    <button type="button" data-move="up" class="btn btn-ghost btn-xs" title="{% trans 'Move up' %}">↑</button>
+                    <button type="button" data-move="down" class="btn btn-ghost btn-xs" title="{% trans 'Move down' %}">↓</button>
+                  </span>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <form method="post" action="{% url 'lesson_library:class_rename' cls.pk %}" class="flex flex-wrap gap-2 flex-1">
+                    {% csrf_token %}
+                    <input type="text" name="name" value="{{ cls.name }}" maxlength="100" class="input input-bordered input-sm flex-1 min-w-24">
+                    <select name="year" class="select select-bordered select-sm">
+                      {% for option in years %}
+                      <option value="{{ option.pk }}" {% if option.pk == cls.year_id %}selected{% endif %}>{{ option.name }}</option>
+                      {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-ghost btn-sm">{% trans "Rename" %}</button>
+                  </form>
+                  <form method="post" action="{% url 'lesson_library:class_delete' cls.pk %}"
+                        onsubmit="return confirm('{% trans "Delete this class?" %}')">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-ghost btn-sm text-error">{% trans "Delete" %}</button>
+                  </form>
+                </div>
+              </li>
+              {% empty %}
+              <li class="text-sm text-base-content/60">{% trans "No classes." %}</li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% empty %}
+          <p class="text-sm text-base-content/60">{% trans "Add a year first." %}</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Types -->
+    <div class="card bg-base-100 shadow-xl">
+      <div class="card-body">
+        <h2 class="card-title">{% trans "Types" %}</h2>
+
+        <form method="post" action="{% url 'lesson_library:type_add' %}" class="flex gap-2 mt-2">
+          {% csrf_token %}
+          {{ type_form.name }}
+          <button type="submit" class="btn btn-primary btn-sm">{% trans "Add" %}</button>
+        </form>
+
+        <ul id="type-list" data-kind="type" class="space-y-2 mt-4">
+          {% for t in types %}
+          <li data-id="{{ t.pk }}" class="rounded-lg bg-base-200 p-3 space-y-2">
+            <div class="flex items-center gap-2">
+              <span data-handle draggable="true" class="cursor-move text-base-content/50" title="{% trans 'Drag to reorder' %}">☰</span>
+              <span class="font-semibold">{{ t.name }}</span>
+              <span class="badge badge-ghost">{{ t.lessons.count }} {% trans "items" %}</span>
+              <span class="ml-auto flex gap-1">
+                <button type="button" data-move="up" class="btn btn-ghost btn-xs" title="{% trans 'Move up' %}">↑</button>
+                <button type="button" data-move="down" class="btn btn-ghost btn-xs" title="{% trans 'Move down' %}">↓</button>
+              </span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <form method="post" action="{% url 'lesson_library:type_rename' t.pk %}" class="flex gap-2 flex-1">
+                {% csrf_token %}
+                <input type="text" name="name" value="{{ t.name }}" maxlength="100" class="input input-bordered input-sm flex-1">
+                <button type="submit" class="btn btn-ghost btn-sm">{% trans "Rename" %}</button>
+              </form>
+              <form method="post" action="{% url 'lesson_library:type_delete' t.pk %}"
+                    onsubmit="return confirm('{% trans "Delete this type?" %}')">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-ghost btn-sm text-error">{% trans "Delete" %}</button>
+              </form>
+            </div>
+          </li>
+          {% empty %}
+          <li class="text-sm text-base-content/60">{% trans "No types yet." %}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var tokenInput = document.querySelector('[name=csrfmiddlewaretoken]');
+  var csrf = tokenInput ? tokenInput.value : '';
+  var dragged = null;
+  var draggedKind = null;
+
+  function lists() {
+    return document.querySelectorAll('ul[data-kind]');
+  }
+
+  function idsOf(list) {
+    return Array.prototype.slice.call(list.children)
+      .filter(function (item) { return item.dataset && item.dataset.id; })
+      .map(function (item) { return Number(item.dataset.id); });
+  }
+
+  function persist(list) {
+    var body = { kind: list.dataset.kind, ids: idsOf(list) };
+    if (list.dataset.year) { body.year = Number(list.dataset.year); }
+    fetch("{% url 'lesson_library:reorder' %}", {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrf
+      },
+      body: JSON.stringify(body)
+    }).then(function (response) {
+      if (response.ok) { return; }
+      return response.json().then(function (data) {
+        if (data && data.error) { window.alert(data.error); }
+      }).catch(function () {}).then(function () {
+        window.location.reload();
+      });
+    }).catch(function () {
+      window.location.reload();
+    });
+  }
+
+  function moveButton(list, item, direction) {
+    if (direction === 'up' && item.previousElementSibling &&
+        item.previousElementSibling.dataset.id) {
+      list.insertBefore(item, item.previousElementSibling);
+    } else if (direction === 'down' && item.nextElementSibling &&
+               item.nextElementSibling.dataset.id) {
+      list.insertBefore(item.nextElementSibling, item);
+    }
+    persist(list);
+  }
+
+  Array.prototype.forEach.call(lists(), function (list) {
+    list.addEventListener('dragstart', function (event) {
+      var handle = event.target.closest('[data-handle]');
+      if (!handle) { return; }
+      var item = handle.closest('li[data-id]');
+      if (!item) { return; }
+      dragged = item;
+      draggedKind = list.dataset.kind;
+      event.dataTransfer.effectAllowed = 'move';
+      try { event.dataTransfer.setData('text/plain', item.dataset.id); } catch (e) {}
+    });
+
+    list.addEventListener('dragover', function (event) {
+      if (!dragged || draggedKind !== list.dataset.kind) { return; }
+      event.preventDefault();
+      var over = event.target.closest('li[data-id]');
+      if (!over || over === dragged) {
+        if (!over && dragged.parentNode !== list) { list.appendChild(dragged); }
+        return;
+      }
+      var box = over.getBoundingClientRect();
+      var after = event.clientY > box.top + box.height / 2;
+      list.insertBefore(dragged, after ? over.nextSibling : over);
+    });
+
+    list.addEventListener('drop', function (event) {
+      if (!dragged || draggedKind !== list.dataset.kind) { return; }
+      event.preventDefault();
+      persist(list);
+      dragged = null;
+      draggedKind = null;
+    });
+
+    list.addEventListener('dragend', function () {
+      dragged = null;
+      draggedKind = null;
+    });
+
+    list.addEventListener('click', function (event) {
+      var button = event.target.closest('[data-move]');
+      if (!button) { return; }
+      var item = button.closest('li');
+      var owner = button.closest('ul[data-kind]');
+      if (item && owner) { moveButton(owner, item, button.dataset.move); }
+    });
+  });
+})();
+</script>
+{% endblock %}

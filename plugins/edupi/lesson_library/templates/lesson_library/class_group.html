@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ class_group.name }} - {% trans "Lessons & Games" %}{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+  <nav class="text-sm breadcrumbs mb-4">
+    <ul>
+      <li><a href="{% url 'lesson_library:index' %}">{% trans "Lessons & Games" %}</a></li>
+      <li><a href="{% url 'lesson_library:year' class_group.year.pk %}">{{ class_group.year.name }}</a></li>
+      <li>{{ class_group.name }}</li>
+    </ul>
+  </nav>
+
+  <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+    <h1 class="text-3xl font-bold">{{ class_group.name }}</h1>
+    <a href="{% url 'lesson_library:upload' %}?year={{ class_group.year.pk }}&class={{ class_group.pk }}" class="btn btn-primary">
+      <i class="fas fa-upload mr-2"></i>
+      {% trans "Upload" %}
+    </a>
+  </div>
+
+  <div class="flex flex-wrap gap-2 mb-6">
+    <a href="{% url 'lesson_library:class_group' class_group.pk %}"
+       class="btn btn-sm {% if selected_type is None %}btn-primary{% else %}btn-ghost{% endif %}">
+      {% trans "All" %} ({{ total_count }})
+    </a>
+    {% for t in types %}
+    <a href="{% url 'lesson_library:class_group' class_group.pk %}?type={{ t.pk }}"
+       class="btn btn-sm {% if selected_type == t.pk %}btn-primary{% else %}btn-ghost{% endif %}">
+      {{ t.name }} ({{ t.count }})
+    </a>
+    {% endfor %}
+  </div>
+
+  {% if lessons %}
+  <div class="space-y-3">
+    {% for lesson in lessons %}
+    <div class="card bg-base-100 shadow-xl">
+      <div class="card-body">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="card-title">
+              <a href="{% url 'lesson_library:item' lesson.pk %}" class="link link-hover">{{ lesson.title }}</a>
+            </h2>
+            <div class="flex flex-wrap items-center gap-2 text-sm text-base-content/60 mt-1">
+              <span class="badge badge-outline">{{ lesson.lesson_type.name }}</span>
+              <span>{{ lesson.created_at|date:"Y-m-d" }}</span>
+              <span>{{ lesson.size_bytes }} B</span>
+              {% if lesson.external_refs %}
+              <span class="badge badge-warning" title="{{ lesson.external_refs|join:', ' }}">
+                {% trans "Needs internet" %}
+              </span>
+              {% endif %}
+            </div>
+            {% if lesson.description %}
+            <p class="mt-2 text-base-content/70">{{ lesson.description }}</p>
+            {% endif %}
+          </div>
+          <div class="flex items-center gap-2">
+            <a href="{% url 'lesson_library:item_edit' lesson.pk %}" class="btn btn-ghost btn-sm">
+              <i class="fas fa-pen mr-1"></i>
+              {% trans "Edit" %}
+            </a>
+            <form method="post" action="{% url 'lesson_library:item_delete' lesson.pk %}"
+                  onsubmit="return confirm('{% trans "Delete this item? This cannot be undone." %}')">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-ghost btn-sm text-error">
+                <i class="fas fa-trash mr-1"></i>
+                {% trans "Delete" %}
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="alert">
+    <span>{% trans "Nothing here yet." %}</span>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

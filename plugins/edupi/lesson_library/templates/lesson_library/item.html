@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ lesson.title }} - {% trans "Lessons & Games" %}{% endblock %}
+
+{% block extra_css %}
+<style>
+  /* The game gets the height; the navbar stays. */
+  .footer { display: none; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 pt-6">
+  <nav class="text-sm breadcrumbs mb-3 overflow-x-auto">
+    <ul class="flex-nowrap">
+      <li><a href="{% url 'lesson_library:index' %}">{% trans "Lessons & Games" %}</a></li>
+      <li><a href="{% url 'lesson_library:year' lesson.class_group.year.pk %}">{{ lesson.class_group.year.name }}</a></li>
+      <li><a href="{% url 'lesson_library:class_group' lesson.class_group.pk %}">{{ lesson.class_group.name }}</a></li>
+      <li>{{ lesson.lesson_type.name }}</li>
+      <li>{{ lesson.title }}</li>
+    </ul>
+  </nav>
+
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+    <h1 class="text-2xl font-bold">{{ lesson.title }}</h1>
+    <div class="flex items-center gap-2">
+      <a href="{% url 'lesson_library:item_edit' lesson.pk %}" class="btn btn-ghost btn-sm">
+        <i class="fas fa-pen mr-2"></i>
+        {% trans "Edit" %}
+      </a>
+      <form method="post" action="{% url 'lesson_library:item_delete' lesson.pk %}"
+            onsubmit="return confirm('{% trans "Delete this item? This cannot be undone." %}')">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-ghost btn-sm text-error">
+          <i class="fas fa-trash mr-2"></i>
+          {% trans "Delete" %}
+        </button>
+      </form>
+      <a href="{% url 'lesson_library:item_play' lesson.pk %}" target="_blank" rel="noopener"
+         class="btn btn-ghost btn-sm">
+        <i class="fas fa-arrow-up-right-from-square mr-2"></i>
+        {% trans "Open in a new tab" %}
+      </a>
+    </div>
+  </div>
+
+  <iframe src="{% url 'lesson_library:item_play' lesson.pk %}" title="{{ lesson.title }}"
+          class="w-full rounded-lg" style="height: calc(100vh - 12rem); border: 0"></iframe>
+</div>
+{% endblock %}

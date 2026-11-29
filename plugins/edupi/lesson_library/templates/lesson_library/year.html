@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ year.name }} - {% trans "Lessons & Games" %}{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+  <nav class="text-sm breadcrumbs mb-4">
+    <ul>
+      <li><a href="{% url 'lesson_library:index' %}">{% trans "Lessons & Games" %}</a></li>
+      <li>{{ year.name }}</li>
+    </ul>
+  </nav>
+
+  <div class="flex flex-wrap items-center justify-between gap-4 mb-8">
+    <h1 class="text-3xl font-bold">{{ year.name }}</h1>
+    <a href="{% url 'lesson_library:upload' %}?year={{ year.pk }}" class="btn btn-primary">
+      <i class="fas fa-upload mr-2"></i>
+      {% trans "Upload" %}
+    </a>
+  </div>
+
+  {% if classes %}
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    {% for cls in classes %}
+    <a href="{% url 'lesson_library:class_group' cls.pk %}" class="card bg-base-100 shadow-xl hover:shadow-2xl transition-shadow">
+      <div class="card-body">
+        <h2 class="card-title">{{ cls.name }}</h2>
+        <p class="text-base-content/60">{{ cls.lesson_count }} {% trans "items" %}</p>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="alert">
+    <span>{% trans "No classes in this year yet. Add them in the settings." %}</span>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

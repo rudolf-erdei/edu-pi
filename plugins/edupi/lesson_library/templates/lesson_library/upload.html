@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Upload" %} - {% trans "Lessons & Games" %}{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8 max-w-3xl">
+  <nav class="text-sm breadcrumbs mb-4">
+    <ul>
+      <li><a href="{% url 'lesson_library:index' %}">{% trans "Lessons & Games" %}</a></li>
+      <li>{% trans "Upload" %}</li>
+    </ul>
+  </nav>
+
+  <h1 class="text-3xl font-bold mb-6">{% trans "Upload a lesson or a game" %}</h1>
+
+  <form method="post" enctype="multipart/form-data" class="space-y-5">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+    <div class="alert alert-error">
+      <span>{{ form.non_field_errors }}</span>
+    </div>
+    {% endif %}
+
+    <div class="card bg-base-100 shadow-xl">
+      <div class="card-body">
+        <label for="id_file" id="drop-zone"
+               class="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-base-300 rounded-xl p-8 cursor-pointer hover:border-primary transition-colors">
+          <i class="fas fa-cloud-arrow-up text-4xl text-primary"></i>
+          <span class="font-medium">{% trans "Drag a file here, or tap to choose it" %}</span>
+          <span class="text-sm text-base-content/60">{% trans "One .html file, up to 10 MB" %}</span>
+          <span id="file-name" class="text-sm font-semibold"></span>
+          <span id="file-size" class="text-xs text-base-content/60"></span>
+          <span class="sr-only">{{ form.file.label }}</span>
+          {{ form.file }}
+        </label>
+        {% if form.file.errors %}
+        <p class="text-error text-sm mt-2">{{ form.file.errors }}</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card bg-base-100 shadow-xl">
+      <div class="card-body space-y-4">
+        <div class="form-control">
+          <label class="label" for="id_title"><span class="label-text font-medium">{% trans "Title" %}</span></label>
+          {{ form.title }}
+          {% if form.title.errors %}<p class="text-error text-sm mt-1">{{ form.title.errors }}</p>{% endif %}
+        </div>
+
+        <div class="form-control">
+          <label class="label" for="id_description"><span class="label-text font-medium">{% trans "Description" %}</span></label>
+          {{ form.description }}
+          {% if form.description.errors %}<p class="text-error text-sm mt-1">{{ form.description.errors }}</p>{% endif %}
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="form-control">
+            <label class="label" for="id_year"><span class="label-text font-medium">{% trans "Year" %}</span></label>
+            {{ form.year }}
+            {% if form.year.errors %}<p class="text-error text-sm mt-1">{{ form.year.errors }}</p>{% endif %}
+          </div>
+          <div class="form-control">
+            <label class="label" for="id_class_group"><span class="label-text font-medium">{% trans "Class" %}</span></label>
+            {{ form.class_group }}
+            {% if form.class_group.errors %}<p class="text-error text-sm mt-1">{{ form.class_group.errors }}</p>{% endif %}
+          </div>
+          <div class="form-control">
+            <label class="label" for="id_lesson_type"><span class="label-text font-medium">{% trans "Type" %}</span></label>
+            {{ form.lesson_type }}
+            {% if form.lesson_type.errors %}<p class="text-error text-sm mt-1">{{ form.lesson_type.errors }}</p>{% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex justify-end gap-3">
+      <a href="{% url 'lesson_library:index' %}" class="btn btn-ghost">{% trans "Cancel" %}</a>
+      <button type="submit" class="btn btn-primary">
+        <i class="fas fa-upload mr-2"></i>
+        {% trans "Upload" %}
+      </button>
+    </div>
+  </form>
+</div>
+
+<script>
+(function () {
+  var input = document.getElementById('id_file');
+  var zone = document.getElementById('drop-zone');
+  var name = document.getElementById('file-name');
+  var size = document.getElementById('file-size');
+
+  function describe() {
+    if (!input.files || !input.files.length) {
+      name.textContent = '';
+      size.textContent = '';
+      return;
+    }
+    var file = input.files[0];
+    name.textContent = file.name;
+    size.textContent = Math.round(file.size / 1024) + ' KB';
+  }
+
+  input.addEventListener('change', describe);
+
+  ['dragenter', 'dragover'].forEach(function (event) {
+    zone.addEventListener(event, function (e) {
+      e.preventDefault();
+      zone.classList.add('border-primary', 'bg-primary/5');
+    });
+  });
+  ['dragleave', 'drop'].forEach(function (event) {
+    zone.addEventListener(event, function (e) {
+      e.preventDefault();
+      zone.classList.remove('border-primary', 'bg-primary/5');
+    });
+  });
+  zone.addEventListener('drop', function (e) {
+    if (!e.dataTransfer || !e.dataTransfer.files.length) { return; }
+    input.files = e.dataTransfer.files;
+    describe();
+  });
+
+  var year = document.getElementById('id_year');
+  var klass = document.getElementById('id_class_group');
+  function syncClasses() {
+    var value = year.value;
+    var first = null;
+    for (var i = 0; i < klass.options.length; i++) {
+      var option = klass.options[i];
+      var match = !value || option.dataset.year === value;
+      option.hidden = !match;
+      option.disabled = !match;
+      if (match && first === null) { first = option; }
+    }
+    var current = klass.options[klass.selectedIndex];
+    if ((!current || current.hidden) && first) { klass.value = first.value; }
+  }
+  if (year && klass) {
+    year.addEventListener('change', syncClasses);
+    syncClasses();
+  }
+})();
+</script>
+{% endblock %}

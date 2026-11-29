@@ -1,0 +1,652 @@
+"""Tests for the Lessons & Games plugin."""
+
+import json
+
+import pytest
+from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db.models import ProtectedError
+from django.urls import reverse
+
+from plugins.edupi.lesson_library.files import external_hosts, has_html_extension
+from plugins.edupi.lesson_library.forms import LessonUploadForm
+from plugins.edupi.lesson_library.models import (
+    ClassGroup,
+    Lesson,
+    LessonType,
+    Year,
+    lesson_upload_path,
+)
+
+pytestmark = pytest.mark.django_db
+
+
+def test_upload_path_is_random_and_html():
+    class Fake:
+        pass
+
+    assert lesson_upload_path(Fake(), "My Game v2.HTML").startswith("lessons/")
+    assert lesson_upload_path(Fake(), "a.html").endswith(".html")
+    assert lesson_upload_path(Fake(), "a.html") != lesson_upload_path(Fake(), "a.html")
+
+
+def test_class_names_are_unique_within_a_year_only():
+    first = Year.objects.create(name="1st year")
+    second = Year.objects.create(name="2nd year")
+    ClassGroup.objects.create(year=first, name="Math")
+    ClassGroup.objects.create(year=second, name="Math")
+    with pytest.raises(Exception):
+        ClassGroup.objects.create(year=first, name="Math")
+
+
+def test_year_and_type_order_by_sort_order_then_name():
+    late = Year.objects.create(name="B", sort_order=2)
+    early = Year.objects.create(name="A", sort_order=1)
+    assert list(Year.objects.all()) == [early, late]
+    type_b = LessonType.objects.create(name="Zed", sort_order=1)
+    type_a = LessonType.objects.create(name="Alpha", sort_order=1)
+    assert list(LessonType.objects.all()) == [type_a, type_b]
+
+
+def test_plugin_registers_its_models_and_settings_tab():
+    from django.utils.translation import override
+
+    from plugins.edupi.lesson_library.plugin import Plugin
+
+    plugin = Plugin("plugins.edupi.lesson_library")
+    # Seeded type names are stored in whatever language is active at first
+    # registration (the Activity Timer precedent). Django's LocaleMiddleware
+    # leaves the last request's language active in the process, and another
+    # test file requests the dashboard in Romanian, so pin it here.
+    with override("en"):
+        plugin.register()
+
+    assert LessonType.objects.filter(name="Game").exists(), list(
+        LessonType.objects.values_list("name", flat=True)
+    )
+    assert plugin.get_settings_tabs()[0]["url"] == (
+        "/plugins/edupi/lesson_library/config/"
+    )
+
+
+def test_seeding_does_not_overwrite_existing_types():
+    from plugins.edupi.lesson_library.plugin import Plugin
+
+    LessonType.objects.create(name="Worksheet")
+    Plugin("plugins.edupi.lesson_library").register()
+    assert LessonType.objects.count() == 1
+
+
+def test_deleting_a_lesson_removes_its_file(settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    year = Year.objects.create(name="1st year")
+    group = ClassGroup.objects.create(year=year, name="Math")
+    kind = LessonType.objects.create(name="Game")
+    lesson = Lesson.objects.create(
+        title="T",
+        class_group=group,
+        lesson_type=kind,
+        original_filename="g.html",
+        size_bytes=3,
+    )
+    lesson.file.save("g.html", ContentFile(b"<p>"), save=True)
+    path = lesson.file.path
+
+    Lesson.objects.filter(pk=lesson.pk).delete()
+
+    import os
+
+    assert not os.path.exists(path)
+
+
+def test_a_type_in_use_cannot_be_deleted():
+    year = Year.objects.create(name="1st year")
+    group = ClassGroup.objects.create(year=year, name="Math")
+    kind = LessonType.objects.create(name="Game")
+    Lesson.objects.create(
+        title="T",
+        class_group=group,
+        lesson_type=kind,
+        original_filename="g.html",
+        size_bytes=1,
+    )
+    with pytest.raises(ProtectedError):
+        kind.delete()
+
+
+def test_external_hosts_keeps_distinct_hosts_in_order():
+    text = (
+        '<script src="https://cdn.tailwindcss.com/x.js"></script>'
+        '<link href="https://cdn.tailwindcss.com/y.css">'
+        '<img src="http://fonts.example.com/a">'
+        '<a href="/local">x</a><img src="data:image/png;base64,AA">'
+    )
+    assert external_hosts(text) == [
+        "https://cdn.tailwindcss.com",
+        "http://fonts.example.com",
+    ]
+
+
+def test_external_hosts_is_capped():
+    text = " ".join(f"https://h{i}.example/x" for i in range(30))
+    assert len(external_hosts(text)) == 20
+
+
+def test_extension_check_is_case_insensitive():
+    assert has_html_extension("Game.HTML")
+    assert has_html_extension("lesson.htm")
+    assert not has_html_extension("game.txt")
+    assert not has_html_extension("no-extension")
+
+
+def _form(**overrides):
+    year = Year.objects.create(name=f"Y{Year.objects.count()}")
+    group = ClassGroup.objects.create(year=year, name="Math")
+    kind, _ = LessonType.objects.get_or_create(name="Worksheet")
+    data = {
+        "title": "",
+        "description": "",
+        "year": year.pk,
+        "class_group": group.pk,
+        "lesson_type": kind.pk,
+    }
+    data.update(overrides.pop("data", {}))
+    files = {
+        "file": SimpleUploadedFile(
+            overrides.pop("name", "My Game.html"),
+            overrides.pop(
+                "content",
+                b"<html><script src='https://cdn.example/a.js'></script></html>",
+            ),
+        )
+    }
+    return LessonUploadForm(data, files), year, group
+
+
+def test_upload_form_defaults_title_from_filename():
+    form, _, _ = _form(name="Fractions Quiz.html")
+    assert form.is_valid(), form.errors
+    assert form.cleaned_data["title"] == "Fractions Quiz"
+    assert form.external_hosts == ["https://cdn.example"]
+
+
+def test_upload_form_rejects_non_html_and_oversized_files():
+    form, _, _ = _form(name="game.txt")
+    assert not form.is_valid() and "file" in form.errors
+
+    form, _, _ = _form(name="game.html", content=b"x" * (10 * 1024 * 1024 + 1))
+    assert not form.is_valid() and "file" in form.errors
+
+
+def test_upload_form_rejects_a_class_from_another_year():
+    form, year, _ = _form()
+    other_year = Year.objects.create(name="Other")
+    other_class = ClassGroup.objects.create(year=other_year, name="Math")
+    form.data = {**form.data, "class_group": other_class.pk}
+    assert not form.is_valid()
+    assert "class_group" in form.errors
+
+
+def test_upload_form_accepts_uppercase_extension_and_unicode_name():
+    form, _, _ = _form(name="Lecția 1.HTML")
+    assert form.is_valid(), form.errors
+    assert form.cleaned_data["title"] == "Lecția 1"
+
+
+def test_upload_form_rejects_a_file_with_no_extension():
+    form, _, _ = _form(name="game")
+    assert not form.is_valid() and "file" in form.errors
+
+
+def test_index_lists_years_with_counts(client):
+    year = Year.objects.create(name="1st year", sort_order=1)
+    empty = Year.objects.create(name="9th year", sort_order=2)
+    group = ClassGroup.objects.create(year=year, name="Math")
+    kind, _ = LessonType.objects.get_or_create(name="Game")
+    Lesson.objects.create(
+        title="Fractions",
+        class_group=group,
+        lesson_type=kind,
+        original_filename="f.html",
+        size_bytes=1,
+    )
+    page = client.get(reverse("lesson_library:index")).content.decode()
+    assert "1st year" in page and "9th year" in page
+    assert "Fractions" not in page
+    assert empty.classes.count() == 0
+
+
+def test_year_page_shows_only_that_years_classes(client):
+    first = Year.objects.create(name="1st year")
+    second = Year.objects.create(name="2nd year")
+    ClassGroup.objects.create(year=first, name="Math")
+    ClassGroup.objects.create(year=second, name="Languages")
+    page = client.get(reverse("lesson_library:year", args=[first.pk])).content.decode()
+    assert "Math" in page and "Languages" not in page
+
+
+def test_class_page_lists_items_newest_first_and_filters_by_type(client):
+    year = Year.objects.create(name="1st year")
+    group = ClassGroup.objects.create(year=year, name="Math")
+    game, _ = LessonType.objects.get_or_create(name="Game")
+    lesson, _ = LessonType.objects.get_or_create(name="Lesson")
+    older = Lesson.objects.create(
+        title="Older",
+        class_group=group,
+        lesson_type=game,
+        original_filename="a.html",
+        size_bytes=1,
+    )
+    newer = Lesson.objects.create(
+        title="Newer",
+        class_group=group,
+        lesson_type=lesson,
+        original_filename="b.html",
+        size_bytes=1,
+    )
+    page = client.get(
+        reverse("lesson_library:class_group", args=[group.pk])
+    ).content.decode()
+    assert page.index("Newer") < page.index("Older")
+
+    filtered = client.get(
+        reverse("lesson_library:class_group", args=[group.pk]) + f"?type={game.pk}"
+    ).content.decode()
+    assert "Older" in filtered and "Newer" not in filtered
+
+
+def test_empty_states_render(client):
+    year = Year.objects.create(name="1st year")
+    group = ClassGroup.objects.create(year=year, name="Math")
+    assert (
+        client.get(reverse("lesson_library:class_group", args=[group.pk])).status_code
+        == 200
+    )
+
+
+def test_index_points_to_config_when_nothing_is_configured(client):
+    page = client.get(reverse("lesson_library:index")).content.decode()
+    assert reverse("lesson_library:config") in page
+
+
+def _lesson_with_file(settings, tmp_path, content=b"<html>hello</html>"):
+    settings.MEDIA_ROOT = tmp_path
+    year = Year.objects.create(name="1st year")
+    group = ClassGroup.objects.create(year=year, name="Math")
+    kind, _ = LessonType.objects.get_or_create(name="Game")
+    lesson = Lesson.objects.create(
+        title="Fractions",
+        class_group=group,
+        lesson_type=kind,
+        original_filename="f.html",
+        size_bytes=len(content),
+    )
+    lesson.file.save("f.html", ContentFile(content), save=True)
+    return lesson
+
+
+def test_item_page_embeds_the_file(client, settings, tmp_path):
+    lesson = _lesson_with_file(settings, tmp_path)
+    page = client.get(
+        reverse("lesson_library:item", args=[lesson.pk])
+    ).content.decode()
+    assert reverse("lesson_library:item_play", args=[lesson.pk]) in page
+    assert "<iframe" in page
+    assert "Fractions" in page
+
+
+def test_play_serves_html_with_frame_and_sniff_headers(client, settings, tmp_path):
+    lesson = _lesson_with_file(settings, tmp_path)
+    resp = client.get(reverse("lesson_library:item_play", args=[lesson.pk]))
+    assert resp.status_code == 200
+    assert resp["Content-Type"].startswith("text/html")
+    assert resp["X-Frame-Options"] == "SAMEORIGIN"
+    assert resp["X-Content-Type-Options"] == "nosniff"
+    assert b"hello" in b"".join(resp.streaming_content)
+
+
+def test_play_is_404_when_the_file_is_gone(client, settings, tmp_path):
+    lesson = _lesson_with_file(settings, tmp_path)
+    import os
+
+    os.remove(lesson.file.path)
+    assert (
+        client.get(reverse("lesson_library:item_play", args=[lesson.pk])).status_code
+        == 404
+    )
+
+
+def test_item_page_still_renders_when_the_file_is_gone(client, settings, tmp_path):
+    lesson = _lesson_with_file(settings, tmp_path)
+    import os
+
+    os.remove(lesson.file.path)
+    assert (
+        client.get(reverse("lesson_library:item", args=[lesson.pk])).status_code == 200
+    )
+
+
+def _upload_payload(group, kind, **overrides):
+    year = group.year
+    return {
+        "file": SimpleUploadedFile(
+            overrides.pop("name", "quiz.html"),
+            overrides.pop("content", b"<html>ok</html>"),
+            content_type="text/html",
+        ),
+        "title": overrides.pop("title", "Quiz"),
+        "description": overrides.pop("description", ""),
+        "year": year.pk,
+        "class_group": group.pk,
+        "lesson_type": kind.pk,
+        **overrides,
+    }
+
+
+def test_upload_creates_the_item_and_stores_the_file(client, settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    year = Year.objects.create(name="1st year")
+    group = ClassGroup.objects.create(year=year, name="Math")
+    kind, _ = LessonType.objects.get_or_create(name="Game")
+
+    resp = client.post(reverse("lesson_library:upload"), _upload_payload(group, kind))
+
+    lesson = Lesson.objects.get()
+    assert resp.status_code == 302
+    assert lesson.title == "Quiz"
+    assert lesson.original_filename == "quiz.html"
+    assert lesson.file.path.startswith(str(tmp_path))
+    assert lesson.file.path.endswith(".html")
+
+
+def test_upload_warns_about_external_refs(client, settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    year = Year.objects.create(name="1st year")
+    group = ClassGroup.objects.create(year=year, name="Math")
+    kind, _ = LessonType.objects.get_or_create(name="Game")
+
+    client.post(
+        reverse("lesson_library:upload"),
+        _upload_payload(
+            group,
+            kind,
+            content=b"<script src='https://cdn.example/x.js'></script>",
+        ),
+    )
+    assert Lesson.objects.get().external_refs == ["https://cdn.example"]
+
+
+def test_upload_prefills_year_and_class(client):
+    year = Year.objects.create(name="1st year")
+    group = ClassGroup.objects.create(year=year, name="Math")
+    LessonType.objects.get_or_create(name="Game")
+    page = client.get(
+        reverse("lesson_library:upload") + f"?year={year.pk}&class={group.pk}"
+    ).content.decode()
+    assert f'value="{group.pk}" selected' in page
+
+
+def test_upload_redirects_to_config_when_no_class_exists(client):
+    resp = client.get(reverse("lesson_library:upload"))
+    assert resp.status_code == 302
+    assert resp["Location"].startswith(reverse("lesson_library:config"))
+
+
+def test_the_file_input_is_reachable_by_tapping_it(client):
+    year = Year.objects.create(name="1st year")
+    ClassGroup.objects.create(year=year, name="Math")
+    LessonType.objects.get_or_create(name="Game")
+    page = client.get(reverse("lesson_library:upload")).content.decode()
+    assert 'for="id_file"' in page and 'type="file"' in page
+
+
+def test_two_uploads_with_the_same_filename_stay_separate(client, settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    year = Year.objects.create(name="1st year")
+    group = ClassGroup.objects.create(year=year, name="Math")
+    kind, _ = LessonType.objects.get_or_create(name="Game")
+
+    client.post(reverse("lesson_library:upload"), _upload_payload(group, kind))
+    client.post(reverse("lesson_library:upload"), _upload_payload(group, kind))
+
+    paths = {lesson.file.path for lesson in Lesson.objects.all()}
+    assert len(paths) == 2
+
+
+def test_edit_without_a_file_keeps_it(client, settings, tmp_path):
+    lesson = _lesson_with_file(settings, tmp_path)
+    old = lesson.file.path
+    kind = lesson.lesson_type
+    resp = client.post(
+        reverse("lesson_library:item_edit", args=[lesson.pk]),
+        {
+            "title": "Renamed",
+            "description": "d",
+            "year": lesson.class_group.year_id,
+            "class_group": lesson.class_group_id,
+            "lesson_type": kind.pk,
+        },
+    )
+    lesson.refresh_from_db()
+    assert resp.status_code == 302
+    assert lesson.title == "Renamed"
+    assert lesson.file.path == old
+
+
+def test_edit_with_a_new_file_replaces_and_deletes_the_old_one(
+    client, settings, tmp_path
+):
+    lesson = _lesson_with_file(settings, tmp_path)
+    old = lesson.file.path
+    resp = client.post(
+        reverse("lesson_library:item_edit", args=[lesson.pk]),
+        {
+            "title": "T",
+            "description": "",
+            "year": lesson.class_group.year_id,
+            "class_group": lesson.class_group_id,
+            "lesson_type": lesson.lesson_type_id,
+            "file": SimpleUploadedFile(
+                "new.html", b"<html>new</html>", content_type="text/html"
+            ),
+        },
+    )
+    lesson.refresh_from_db()
+    import os
+
+    assert resp.status_code == 302
+    assert lesson.file.path != old and not os.path.exists(old)
+    assert lesson.size_bytes == len(b"<html>new</html>")
+    assert lesson.original_filename == "new.html"
+
+
+def test_delete_removes_the_row_and_the_file_and_is_post_only(
+    client, settings, tmp_path
+):
+    lesson = _lesson_with_file(settings, tmp_path)
+    path = lesson.file.path
+    assert (
+        client.get(
+            reverse("lesson_library:item_delete", args=[lesson.pk])
+        ).status_code
+        == 405
+    )
+    resp = client.post(reverse("lesson_library:item_delete", args=[lesson.pk]))
+    assert resp.status_code == 302
+    assert not Lesson.objects.filter(pk=lesson.pk).exists()
+    import os
+
+    assert not os.path.exists(path)
+
+
+def test_config_shows_years_classes_and_types(client):
+    year = Year.objects.create(name="1st year")
+    ClassGroup.objects.create(year=year, name="Math")
+    LessonType.objects.get_or_create(name="Game")
+    page = client.get(reverse("lesson_library:config")).content.decode()
+    assert "1st year" in page and "Math" in page and "Game" in page
+
+
+def test_config_adds_and_renames_a_year(client):
+    client.post(reverse("lesson_library:year_add"), {"name": "1st year"})
+    year = Year.objects.get(name="1st year")
+    client.post(
+        reverse("lesson_library:year_rename", args=[year.pk]), {"name": "First year"}
+    )
+    year.refresh_from_db()
+    assert year.name == "First year"
+
+
+def test_a_year_with_classes_cannot_be_deleted(client):
+    year = Year.objects.create(name="1st year")
+    ClassGroup.objects.create(year=year, name="Math")
+    client.post(reverse("lesson_library:year_delete", args=[year.pk]))
+    assert Year.objects.filter(pk=year.pk).exists()
+
+
+def test_a_class_can_be_moved_to_another_year(client):
+    first = Year.objects.create(name="1st year")
+    second = Year.objects.create(name="2nd year")
+    group = ClassGroup.objects.create(year=first, name="Math")
+    client.post(
+        reverse("lesson_library:class_rename", args=[group.pk]),
+        {"name": "Math", "year": second.pk},
+    )
+    group.refresh_from_db()
+    assert group.year_id == second.pk
+
+
+def test_reorder_rewrites_sort_order(client):
+    Year.objects.create(name="A", sort_order=0)
+    b = Year.objects.create(name="B", sort_order=1)
+    a = Year.objects.get(name="A")
+    resp = client.post(
+        reverse("lesson_library:reorder"),
+        data=json.dumps({"kind": "year", "ids": [b.pk, a.pk]}),
+        content_type="application/json",
+    )
+    assert resp.status_code == 200
+    assert list(
+        Year.objects.order_by("sort_order").values_list("name", flat=True)
+    ) == ["B", "A"]
+
+
+def test_reorder_refuses_foreign_ids_and_get(client):
+    year = Year.objects.create(name="1st year")
+    group = ClassGroup.objects.create(year=year, name="Math")
+    other = Year.objects.create(name="2nd year")
+    resp = client.post(
+        reverse("lesson_library:reorder"),
+        data=json.dumps({"kind": "year", "ids": [group.pk]}),
+        content_type="application/json",
+    )
+    assert resp.status_code == 400
+    assert client.get(reverse("lesson_library:reorder")).status_code == 405
+    assert Year.objects.get(pk=other.pk).sort_order == 0
+
+
+def test_reorder_moves_a_class_across_years(client):
+    first = Year.objects.create(name="1st year")
+    second = Year.objects.create(name="2nd year")
+    group = ClassGroup.objects.create(year=first, name="Math")
+    resp = client.post(
+        reverse("lesson_library:reorder"),
+        data=json.dumps({"kind": "class", "year": second.pk, "ids": [group.pk]}),
+        content_type="application/json",
+    )
+    group.refresh_from_db()
+    assert resp.status_code == 200
+    assert group.year_id == second.pk
+    assert group.sort_order == 0
+
+
+def test_reorder_requires_csrf():
+    from django.test import Client
+
+    strict = Client(enforce_csrf_checks=True)
+    resp = strict.post(
+        reverse("lesson_library:reorder"),
+        data=json.dumps({"kind": "year", "ids": []}),
+        content_type="application/json",
+    )
+    assert resp.status_code == 403
+
+
+def test_reorder_rewrites_class_order(client):
+    year = Year.objects.create(name="1st year")
+    ClassGroup.objects.create(year=year, name="A", sort_order=0)
+    b = ClassGroup.objects.create(year=year, name="B", sort_order=1)
+    a = ClassGroup.objects.get(name="A")
+    resp = client.post(
+        reverse("lesson_library:reorder"),
+        data=json.dumps({"kind": "class", "year": year.pk, "ids": [b.pk, a.pk]}),
+        content_type="application/json",
+    )
+    assert resp.status_code == 200
+    assert list(
+        ClassGroup.objects.filter(year=year).values_list("name", flat=True)
+    ) == ["B", "A"]
+
+
+def test_reorder_refuses_a_class_name_that_already_exists_in_the_target_year(client):
+    first = Year.objects.create(name="1st year")
+    second = Year.objects.create(name="2nd year")
+    group = ClassGroup.objects.create(year=first, name="Math")
+    ClassGroup.objects.create(year=second, name="Math")
+
+    resp = client.post(
+        reverse("lesson_library:reorder"),
+        data=json.dumps({"kind": "class", "year": second.pk, "ids": [group.pk]}),
+        content_type="application/json",
+    )
+
+    group.refresh_from_db()
+    assert resp.status_code == 409
+    assert group.year_id == first.pk
+
+
+def test_upload_form_rejects_an_empty_file():
+    form, _, _ = _form(content=b"")
+    assert not form.is_valid() and "file" in form.errors
+
+
+def test_the_stored_file_is_whole_after_being_scanned(client, settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    year = Year.objects.create(name="1st year")
+    group = ClassGroup.objects.create(year=year, name="Math")
+    kind, _ = LessonType.objects.get_or_create(name="Game")
+    content = b"<html><script src='https://cdn.example/x.js'></script>ok</html>"
+
+    client.post(reverse("lesson_library:upload"), _upload_payload(
+        group, kind, content=content))
+
+    assert Lesson.objects.get().file.read() == content
+
+
+def test_the_home_card_description_is_in_the_catalogue():
+    from pathlib import Path
+
+    import polib
+
+    po = polib.pofile(
+        str(
+            Path(__file__).resolve().parent.parent
+            / "plugins/edupi/lesson_library/locale/ro/LC_MESSAGES/django.po"
+        )
+    )
+    assert po.find(
+        "Upload single-file HTML lessons and games and browse them by year, "
+        "class and type"
+    ) is not None
+
+
+def test_the_platform_declares_a_default_storage_for_uploads():
+    """`STORAGES` replaces Django's default map rather than extending it.
+
+    The test settings declare a default storage themselves, which is exactly
+    why the suite could not see the production failure: a FileField save on
+    the Pi raised InvalidStorageError before this guard existed.
+    """
+    import config.settings as production
+
+    assert "default" in production.STORAGES

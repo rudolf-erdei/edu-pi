@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Lessons & Games" %} - Tinko{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+  <div class="flex flex-wrap items-center justify-between gap-4 mb-8">
+    <div class="flex items-center gap-4">
+      <div class="w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center">
+        <i class="fas fa-chalkboard-teacher text-3xl text-primary"></i>
+      </div>
+      <div>
+        <h1 class="text-3xl font-bold">{% trans "Lessons & Games" %}</h1>
+        <p class="text-base-content/60">{% trans "Lessons and games uploaded for your classes" %}</p>
+      </div>
+    </div>
+    {% if has_classes %}
+    <a href="{% url 'lesson_library:upload' %}" class="btn btn-primary btn-lg">
+      <i class="fas fa-upload mr-2"></i>
+      {% trans "Upload" %}
+    </a>
+    {% endif %}
+  </div>
+
+  {% if not has_classes %}
+  <div class="alert alert-info mb-6">
+    <i class="fas fa-circle-info"></i>
+    <span>
+      {% trans "Create a year and a class in the settings before uploading the first item." %}
+      <a href="{% url 'lesson_library:config' %}" class="link font-semibold">{% trans "Open settings" %}</a>
+    </span>
+  </div>
+  {% endif %}
+
+  {% if years %}
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    {% for year in years %}
+    <a href="{% url 'lesson_library:year' year.pk %}" class="card bg-base-100 shadow-xl hover:shadow-2xl transition-shadow">
+      <div class="card-body">
+        <h2 class="card-title">{{ year.name }}</h2>
+        <p class="text-base-content/60">
+          {{ year.class_count }} {% trans "classes" %} · {{ year.lesson_count }} {% trans "items" %}
+        </p>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="alert">
+    <span>{% trans "No years yet. Add them in the settings." %}</span>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
