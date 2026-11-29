@@ -180,6 +180,7 @@ class TimerService:
 
         logger.info(f"Timer started - Duration: {session.duration_seconds}s")
         self._update_led_display()
+        self._show_lcd_countdown()
 
     def pause_timer(self) -> None:
         """Pause the current timer."""
@@ -187,6 +188,7 @@ class TimerService:
             self._active_session.pause()
             self._is_paused = True
             self._update_led_display()
+            self._show_lcd_countdown()
             logger.info(
                 f"Timer paused - Remaining: {self._active_session.remaining_seconds}s"
             )
@@ -201,9 +203,7 @@ class TimerService:
             # Reset the last update time to now, so elapsed time
             # calculation doesn't include the paused period
             self._last_update_time = time.time()
-            logger.info(
-                f"Timer resumed - Remaining: {self._active_session.remaining_seconds}s"
-            )
+            self._show_lcd_countdown()
 
     def stop_timer(self) -> None:
         """Stop the current timer."""
@@ -214,6 +214,7 @@ class TimerService:
             self._active_session = None
 
         self._set_led_color(0, 0, 0)
+        self._release_lcd()
         logger.info("Timer stopped")
 
     def _timer_loop(self) -> None:
@@ -243,6 +244,7 @@ class TimerService:
                 self._last_update_time = current_time
 
                 self._update_led_display()
+                self._show_lcd_countdown()
 
                 if self._callback:
                     try:
@@ -256,6 +258,39 @@ class TimerService:
                     break
 
             time.sleep(0.1)
+
+    def _show_lcd_countdown(self) -> None:
+        """Mirror the remaining time on the LCD while the timer runs.
+
+        The panel is optional: no display, no SPI bus, or a failed import all
+        leave the countdown working on the web page. The service draws the
+        remaining time with the largest font that fits, and `show_text` pauses
+        the face animation for as long as the countdown is on screen.
+        """
+        if not self._active_session:
+            return
+        lcd = self._lcd()
+        if lcd is None:
+            return
+        lcd.show_text(self._active_session.get_remaining_display())
+
+    def _release_lcd(self) -> None:
+        """Return the panel to the robot face after the countdown."""
+        lcd = self._lcd()
+        if lcd is not None:
+            lcd.resume_face_animation()
+
+    @staticmethod
+    def _lcd():
+        """The LCD singleton, when this machine has a working panel."""
+        try:
+            from plugins.edupi.lcd_display.lcd_service import lcd_service
+
+            if lcd_service.is_initialized():
+                return lcd_service
+        except Exception as e:
+            logger.warning(f"LCD display not available for the timer: {e}")
+        return None
 
     def _update_led_display(self) -> None:
         """Update LED color based on timer progress."""
@@ -294,6 +329,7 @@ class TimerService:
             if self._active_session.enable_buzzer:
                 self._play_buzzer()
 
+            self._release_lcd()
             logger.info("Timer completed")
 
             if self._callback:

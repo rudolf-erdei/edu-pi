@@ -114,3 +114,183 @@ def test_status_reports_the_warning_threshold_the_page_compares_against(
     payload = client.get(STATUS).json()
 
     assert payload["session"]["warning_threshold_percent"] == 20
+
+
+@pytest.mark.django_db
+def test_default_presets_show_in_the_active_language():
+    from django.utils import translation
+
+    from plugins.edupi.activity_timer.models import TimerPreset
+
+    preset, _ = TimerPreset.objects.get_or_create(
+        preset_type=TimerPreset.PresetType.MINUTE_OF_SILENCE,
+        defaults={"name": "Minute of Silence"},
+    )
+
+    with translation.override("ro"):
+        assert preset.display_name == "Minut de liniște"
+
+
+@pytest.mark.django_db
+def test_a_custom_preset_keeps_the_name_the_teacher_gave_it():
+    from plugins.edupi.activity_timer.models import TimerPreset
+
+    preset, _ = TimerPreset.objects.get_or_create(
+        preset_type=TimerPreset.PresetType.CUSTOM,
+        defaults={"name": "My own timer"},
+    )
+
+    assert preset.display_name == "My own timer"
+
+
+@pytest.mark.django_db
+def test_the_dashboard_no_longer_repeats_the_presets_as_quick_presets(client):
+    from plugins.edupi.activity_timer.models import TimerPreset
+
+    TimerPreset.objects.get_or_create(
+        preset_type=TimerPreset.PresetType.BREAK_TIME,
+        defaults={"name": "Break Time", "duration_minutes": 10},
+    )
+
+    page = client.get("/plugins/edupi/activity_timer/").content.decode()
+
+    assert "Quick Presets" not in page
+    assert "startWithPreset(" not in page
+
+
+@pytest.mark.django_db
+def test_a_config_made_from_a_default_preset_translates_its_stored_name():
+    from django.utils import translation
+
+    from plugins.edupi.activity_timer.models import TimerConfig
+
+    config = TimerConfig.objects.create(
+        name="Minute of Silence",
+        description="60 seconds of silence to calm down and prepare mentally",
+        duration_minutes=1,
+    )
+
+    with translation.override("ro"):
+        assert config.display_name == "Minut de liniște"
+        assert (
+            config.display_description
+            == "60 de secunde de liniște pentru calmare și pregătire mentală"
+        )
+
+
+@pytest.mark.django_db
+def test_a_custom_config_keeps_its_own_name():
+    from plugins.edupi.activity_timer.models import TimerConfig
+
+    config = TimerConfig.objects.create(name="Reading circle", duration_minutes=5)
+
+    assert config.display_name == "Reading circle"
+    assert config.display_description == ""
+
+
+@pytest.mark.django_db
+def test_the_visible_timer_list_translates_stored_default_names(client):
+    from plugins.edupi.activity_timer.models import TimerConfig
+
+    TimerConfig.objects.create(name="Minute of Silence", duration_minutes=1)
+
+    page = client.get(
+        "/plugins/edupi/activity_timer/", HTTP_ACCEPT_LANGUAGE="ro"
+    ).content.decode()
+
+    assert "Minut de liniște" in page
+    assert "Minute of Silence" not in page
+
+
+@pytest.mark.django_db
+def test_identical_auto_created_configs_are_merged_into_one():
+    from plugins.edupi.activity_timer.maintenance import merge_duplicate_configs
+    from plugins.edupi.activity_timer.models import TimerConfig, TimerSession
+
+    first = TimerConfig.objects.create(name="Minute of Silence", duration_minutes=1)
+    duplicate = TimerConfig.objects.create(
+        name="Minute of Silence", duration_minutes=1, is_default=True
+    )
+    session = TimerSession.objects.create(
+        config=duplicate, duration_seconds=60, remaining_seconds=60
+    )
+
+    assert merge_duplicate_configs() == 1
+
+    assert TimerConfig.objects.filter(name="Minute of Silence").count() == 1
+    first.refresh_from_db()
+    session.refresh_from_db()
+    assert session.config_id == first.pk
+    assert first.is_default is True
+
+
+@pytest.mark.django_db
+def test_the_lcd_shows_the_remaining_time(monkeypatch):
+    from plugins.edupi.activity_timer.timer_service import TimerService
+    from plugins.edupi.lcd_display import lcd_service as lcd_module
+
+    session = TimerSession.objects.create(duration_seconds=300, remaining_seconds=125)
+    service = object.__new__(TimerService)
+    service._active_session = session
+
+    shown = []
+    monkeypatch.setattr(lcd_module.lcd_service, "is_initialized", lambda: True)
+    monkeypatch.setattr(
+        lcd_module.lcd_service, "show_text", lambda text, **kw: shown.append(text)
+    )
+
+    service._show_lcd_countdown()
+
+    assert shown == ["02:05"]
+
+
+@pytest.mark.django_db
+def test_starting_the_timer_shows_the_countdown_on_the_lcd(monkeypatch):
+    import threading
+
+    from plugins.edupi.activity_timer.timer_service import TimerService
+
+    session = TimerSession.objects.create(duration_seconds=300, remaining_seconds=300)
+    service = object.__new__(TimerService)
+    service._active_session = None
+    service._stop_event = threading.Event()
+    service._callback = None
+    service._is_paused = False
+    service._last_update_time = 0.0
+
+    shown = []
+    monkeypatch.setattr(service, "_show_lcd_countdown", lambda: shown.append("lcd"))
+    monkeypatch.setattr(service, "_update_led_display", lambda: None)
+    monkeypatch.setattr(threading, "Thread", lambda **kw: type(
+        "T", (), {"daemon": True, "start": lambda self: None}
+    )())
+
+    service.start_timer(session)
+
+    assert shown == ["lcd"]
+
+
+@pytest.mark.django_db
+def test_stopping_the_timer_gives_the_face_back_to_the_lcd(monkeypatch):
+    import threading
+
+    from plugins.edupi.activity_timer.timer_service import TimerService
+    from plugins.edupi.lcd_display import lcd_service as lcd_module
+
+    session = TimerSession.objects.create(duration_seconds=300, remaining_seconds=120)
+    service = object.__new__(TimerService)
+    service._active_session = session
+    service._stop_event = threading.Event()
+    service._red_led = service._green_led = service._blue_led = service._buzzer = None
+
+    resumed = []
+    monkeypatch.setattr(lcd_module.lcd_service, "is_initialized", lambda: True)
+    monkeypatch.setattr(
+        lcd_module.lcd_service,
+        "resume_face_animation",
+        lambda: resumed.append("face"),
+    )
+
+    service.stop_timer()
+
+    assert resumed == ["face"]

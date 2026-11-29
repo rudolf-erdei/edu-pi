@@ -25,9 +25,6 @@ class TimerDashboardView(View):
         # Get all active timer configurations
         configs = TimerConfig.objects.filter(is_active=True).order_by("name")
 
-        # Get all active presets
-        presets = TimerPreset.objects.filter(is_active=True).order_by("preset_type")
-
         # Get the default config
         default_config = TimerConfig.objects.filter(
             is_default=True, is_active=True
@@ -42,7 +39,6 @@ class TimerDashboardView(View):
         context = {
             "title": _("Activity Timer"),
             "configs": configs,
-            "presets": presets,
             "default_config": default_config,
             "recent_sessions": recent_sessions,
             "active_session": active_session,
@@ -135,18 +131,30 @@ class TimerControlView(View):
             # If preset_id is provided, create a config from preset
             if preset_id:
                 preset = get_object_or_404(TimerPreset, id=preset_id, is_active=True)
-                config = TimerConfig.objects.create(
-                    name=preset.name,
-                    description=preset.description,
-                    duration_minutes=preset.duration_minutes,
-                    display_color=preset.display_color,
-                    led_color_start=preset.led_color_start,
-                    led_color_warning=preset.led_color_warning,
-                    led_color_end=preset.led_color_end,
-                    enable_breathing=preset.enable_breathing,
-                    enable_ambient_sound=preset.enable_ambient_sound,
-                    is_active=True,
+                # Reuse the config this preset already produced: the old Quick
+                # Presets button created a new row on every press, which is how
+                # "Minute of Silence" appeared twice.
+                config = (
+                    TimerConfig.objects.filter(preset=preset).first()
+                    or TimerConfig.objects.filter(
+                        preset__isnull=True,
+                        name__in=[preset.name, str(preset.display_name)],
+                    ).first()
                 )
+                if config is None:
+                    config = TimerConfig.objects.create(
+                        preset=preset,
+                        name=preset.display_name,
+                        description=preset.display_description,
+                        duration_minutes=preset.duration_minutes,
+                        display_color=preset.display_color,
+                        led_color_start=preset.led_color_start,
+                        led_color_warning=preset.led_color_warning,
+                        led_color_end=preset.led_color_end,
+                        enable_breathing=preset.enable_breathing,
+                        enable_ambient_sound=preset.enable_ambient_sound,
+                        is_active=True,
+                    )
             elif config_id:
                 config = get_object_or_404(TimerConfig, id=config_id, is_active=True)
             else:

@@ -106,7 +106,7 @@
                         <button class="btn btn-outline btn-block justify-between" 
                                 onclick="startWithConfig({{ config.id }})"
                                 style="border-color: {{ config.display_color|default:'#3B82F6' }}; color: {{ config.display_color|default:'#3B82F6' }};">
-                            <span>{{ config.name }}</span>
+                            <span>{{ config.display_name }}</span>
                             <span class="badge" style="background-color: {{ config.display_color|default:'#3B82F6' }};">{{ config.duration_minutes }} min</span>
                         </button>
                     {% empty %}
@@ -115,21 +115,6 @@
                         </p>
                     {% endfor %}
                 </div>
-
-                {% if presets %}
-                <div class="divider"></div>
-                <h3 class="font-semibold mb-3">{% trans "Quick Presets" %}</h3>
-                <div class="grid grid-cols-2 gap-2">
-                    {% for preset in presets %}
-                        <button class="btn btn-outline btn-block text-sm" 
-                                onclick="startWithPreset({{ preset.id }})"
-                                style="border-color: {{ preset.display_color|default:'#6366F1' }}; color: {{ preset.display_color|default:'#6366F1' }};">
-                            <i class="fas fa-circle mr-1" style="color: {{ preset.display_color|default:'#6366F1' }};"></i>
-                            {{ preset.name }}
-                        </button>
-                    {% endfor %}
-                </div>
-                {% endif %}
 
                 <div class="divider"></div>
 
@@ -159,7 +144,7 @@
                         {% for session in recent_sessions %}
                             <tr>
                                 <td>{{ session.id }}</td>
-                                <td>{{ session.config.name|default:"N/A" }}</td>
+                                <td>{{ session.config.display_name|default:"N/A" }}</td>
                                 <td>{{ session.get_remaining_display }}</td>
                                 <td>
                                     <span class="badge 
@@ -307,31 +292,6 @@ function startQuickTimer() {
 
 function startWithConfig(configId) {
     startTimer(configId);
-}
-
-function startWithPreset(presetId) {
-    const formData = new FormData();
-    formData.append('action', 'start');
-    formData.append('preset_id', presetId);
-    
-    fetch('{% url "activity_timer:control" %}', {
-        method: 'POST',
-        body: formData,
-        headers: {
-            'X-CSRFToken': '{{ csrf_token }}'
-        }
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            updateTimerDisplay(data);
-            updateButtons('running');
-            startStatusCheck();
-        } else {
-            alert('Error: ' + data.error);
-        }
-    })
-    .catch(error => console.error('Error:', error));
 }
 
 function pauseTimer() {

@@ -61,14 +61,25 @@ Large digital countdown showing:
 - **Status**: Running, Paused, or Stopped
 - **Progress**: Visual indicator
 
-### Preset Buttons
+### Quick Start and Saved Timers
 
-Click any preset to load its configuration:
+The right-hand card has two ways to begin:
 
-1. **Minute of Silence** - Blue button
-2. **Break Time** - Green button
-3. **Activity** - Amber button
-4. **Custom** - Opens duration selector
+- **Quick Start** — type a duration (1–120 minutes), tick **Enable Buzzer** if
+  you want the sound, and press **Start Quick Timer**. It starts immediately;
+  nothing is saved to the configurations list.
+- **Preset Timers** — the saved configurations (Minute of Silence, Break Time,
+  Activity Timer, or ones you create) start with their own duration and LED
+  colours. Their names follow the interface language.
+
+Create or edit configurations from **Manage Configurations**.
+
+### LCD Display
+
+While a countdown runs, the robot's built-in screen shows the remaining time in
+large digits instead of the animated face. The face returns as soon as the
+timer is stopped or finishes. No setting is needed; a Pi without the display
+simply keeps the web timer.
 
 ### Playback Controls
 

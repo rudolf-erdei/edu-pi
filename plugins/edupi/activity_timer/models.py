@@ -16,6 +16,33 @@ class TimerPreset(models.Model):
         ACTIVITY = "activity", _("Activity")
         CUSTOM = "custom", _("Custom")
 
+    # The seeded rows were written in whatever language was active when the
+    # plugin first registered, so their stored `name` cannot follow the
+    # language selector. The built-in types render from these instead; a
+    # teacher-made preset (type "custom") keeps the name it was given.
+    DEFAULT_NAMES = {
+        PresetType.MINUTE_OF_SILENCE: _("Minute of Silence"),
+        PresetType.BREAK_TIME: _("Break Time"),
+        PresetType.ACTIVITY: _("Activity Timer"),
+    }
+
+    DEFAULT_DESCRIPTIONS = {
+        PresetType.MINUTE_OF_SILENCE: _(
+            "60 seconds of silence to calm down and prepare mentally"
+        ),
+        PresetType.BREAK_TIME: _("Standard break between activities"),
+        PresetType.ACTIVITY: _("General classroom activity"),
+    }
+
+    # Configs auto-created by the old Quick Presets buttons stored the English
+    # row name. These map such a stored name back to the built-in kind so the
+    # list can follow the language selector.
+    STORED_NAMES = {
+        "Minute of Silence": PresetType.MINUTE_OF_SILENCE,
+        "Break Time": PresetType.BREAK_TIME,
+        "Activity Timer": PresetType.ACTIVITY,
+    }
+
     preset_type = models.CharField(
         max_length=30,
         choices=PresetType.choices,
@@ -129,7 +156,19 @@ class TimerPreset(models.Model):
         ordering = ["preset_type"]
 
     def __str__(self):
-        return f"{self.name} ({self.get_preset_type_display()})"
+        return f"{self.display_name} ({self.get_preset_type_display()})"
+
+    @property
+    def display_name(self) -> str:
+        """The preset's name in the language the interface is using now."""
+        label = self.DEFAULT_NAMES.get(self.preset_type)
+        return str(label) if label is not None else self.name
+
+    @property
+    def display_description(self) -> str:
+        """Its description, translated for the built-in presets."""
+        text = self.DEFAULT_DESCRIPTIONS.get(self.preset_type)
+        return str(text) if text is not None else self.description
 
 
 class TimerConfig(models.Model):
@@ -227,7 +266,29 @@ class TimerConfig(models.Model):
         ordering = ["name"]
 
     def __str__(self):
-        return f"{self.name} ({self.duration_minutes} min)"
+        return f"{self.display_name} ({self.duration_minutes} min)"
+
+    @property
+    def display_name(self) -> str:
+        """The name to show, translated for configs copied from a preset."""
+        if self.preset_id:
+            return self.preset.display_name
+        kind = TimerPreset.STORED_NAMES.get(self.name)
+        if kind is not None:
+            return str(TimerPreset.DEFAULT_NAMES[kind])
+        if self.name == "Default Timer":
+            return str(_("Default Timer"))
+        return self.name
+
+    @property
+    def display_description(self) -> str:
+        """The description to show, translated for built-in presets."""
+        if self.preset_id:
+            return self.preset.display_description
+        kind = TimerPreset.STORED_NAMES.get(self.name)
+        if kind is not None:
+            return str(TimerPreset.DEFAULT_DESCRIPTIONS[kind])
+        return self.description
 
     def save(self, *args, **kwargs):
         # Ensure only one default config exists
