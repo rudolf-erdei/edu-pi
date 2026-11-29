@@ -40,7 +40,7 @@
       <div class="card-body">
         <h2 class="card-title">{{ year.name }}</h2>
         <p class="text-base-content/60">
-          {{ year.class_count }} {% trans "classes" %} · {{ year.lesson_count }} {% trans "items" %}
+          {% if year.class_count == 1 %}1 {% trans "class" %}{% else %}{{ year.class_count }} {% trans "classes" %}{% endif %} · {% if year.lesson_count == 1 %}1 {% trans "item" %}{% else %}{{ year.lesson_count }} {% trans "items" %}{% endif %}
         </p>
       </div>
     </a>

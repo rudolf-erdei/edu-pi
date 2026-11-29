@@ -13,7 +13,7 @@
     </div>
 
     <!-- Tabs Navigation -->
-    <div class="tabs tabs-boxed mb-8">
+    <div class="tabs tabs-boxed mb-8 flex-wrap h-auto gap-1">
         {% for tab in tabs %}
         <a href="{% url 'settings' %}?tab={{ tab.id }}"
            class="tab {% if tab.active %}tab-active{% endif %} gap-2">

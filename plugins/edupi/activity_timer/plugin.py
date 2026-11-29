@@ -31,6 +31,14 @@ class Plugin(PluginBase):
 
     def boot(self) -> None:
         """Initialize the plugin and register GPIO pins."""
+        # A timer cannot survive a restart: its thread died with the previous
+        # process, so anything still marked running is a leftover row.
+        from .maintenance import cancel_orphaned_sessions
+
+        cancelled = cancel_orphaned_sessions()
+        if cancelled:
+            logger.info(f"Cancelled {cancelled} orphaned timer session(s)")
+
         # Register GPIO pins for RGB LED
         self.register_gpio_pins(
             {

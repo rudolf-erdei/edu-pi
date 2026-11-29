@@ -60,8 +60,41 @@ class NoiseProfile(models.Model):
         verbose_name_plural = _("Noise Profiles")
         ordering = ["profile_type"]
 
+    SEEDED_PROFILES = {
+        "teaching": (
+            "Teaching",
+            "Moderate noise levels for normal teaching",
+        ),
+        "custom": ("Custom", "User-defined custom thresholds"),
+    }
+
+    @property
+    def display_name(self) -> str:
+        """The profile name in the interface language.
+
+        The seed rows are written once, at first boot, in the language active
+        then (English). Showing ``name`` directly left "Teaching" and "Custom"
+        in an otherwise Romanian page. A name the teacher typed is returned
+        unchanged.
+        """
+        from django.utils.translation import gettext
+
+        seeded = self.SEEDED_PROFILES.get(self.profile_type)
+        if seeded and self.name == seeded[0]:
+            return gettext(self.name)
+        return self.name
+
+    @property
+    def display_description(self) -> str:
+        from django.utils.translation import gettext
+
+        seeded = self.SEEDED_PROFILES.get(self.profile_type)
+        if seeded and self.description == seeded[1]:
+            return gettext(self.description)
+        return self.description
+
     def __str__(self):
-        return f"{self.name} ({self.get_profile_type_display()})"
+        return f"{self.display_name} ({self.get_profile_type_display()})"
 
     def get_color_for_level(self, level):
         """

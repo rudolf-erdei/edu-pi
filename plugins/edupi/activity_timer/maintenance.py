@@ -48,3 +48,22 @@ def merge_duplicate_configs() -> int:
             duplicate.delete()
             removed += 1
     return removed
+
+
+def cancel_orphaned_sessions() -> int:
+    """Cancel sessions a previous process left running or paused.
+
+    A countdown lives in a daemon thread. When the service stops, the thread
+    dies but the row keeps saying "running"; the dashboard then lists a timer
+    that no longer exists (one field Pi row had been "running" since March).
+    Called at boot, when no timer can be legitimately active yet.
+    """
+    from django.utils import timezone
+
+    orphans = TimerSession.objects.filter(
+        status__in=[TimerSession.Status.RUNNING, TimerSession.Status.PAUSED]
+    )
+    return orphans.update(
+        status=TimerSession.Status.CANCELLED,
+        completed_at=timezone.now(),
+    )

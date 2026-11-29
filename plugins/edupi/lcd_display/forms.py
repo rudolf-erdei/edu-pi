@@ -1,7 +1,7 @@
 """Forms for LCD Display plugin."""
 
 from django import forms
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy as _
 
 from .models import LCDConfig
 
@@ -12,6 +12,13 @@ class LCDConfigForm(forms.ModelForm):
     class Meta:
         model = LCDConfig
         fields = ["rotation", "backlight", "contrast", "show_smile_on_startup"]
+        # Auto labels came from the field names ("Rotation:"), untranslated.
+        labels = {
+            "rotation": _("Rotation"),
+            "backlight": _("Backlight"),
+            "contrast": _("Contrast"),
+            "show_smile_on_startup": _("Show smile on startup"),
+        }
         widgets = {
             "rotation": forms.Select(choices=LCDConfig.Rotation.choices),
             "backlight": forms.NumberInput(attrs={"min": 0, "max": 100, "step": 1}),

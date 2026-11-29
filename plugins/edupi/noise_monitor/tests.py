@@ -1692,6 +1692,36 @@ class DashboardChartTest(TestCase):
 
         assert "readings-table" not in content
 
+    def test_romanian_locale_does_not_put_commas_into_svg_geometry(self):
+        """SVG attributes are numbers, not localized text.
+
+        Django renders floats with the active locale, so under Romanian every
+        coordinate came out as ``150,8``. Browsers drop invalid SVG attributes,
+        which flattened the grid, the bands and the axis labels onto the top
+        edge of the chart.
+        """
+        import re
+
+        config = self._config()
+        self._reading(config, 2, 30, 30)
+        self._reading(config, 1, 55, 55)
+
+        # The request language, not translation.override(): LocaleMiddleware
+        # re-activates from the request and would put English back.
+        content = self.client.get(
+            self.DASHBOARD, HTTP_ACCEPT_LANGUAGE="ro"
+        ).content.decode("utf-8")
+        assert "Zgomot în timp" in content
+
+        marker = content.index("noise-history-chart")
+        start = content.rindex("<svg", 0, marker)
+        svg = content[start : content.index("</svg>", marker)]
+        values = re.findall(
+            r'(?:x|y|x1|y1|x2|y2|cx|cy|width|height)="([^"]+)"', svg
+        )
+        comma_values = [value for value in values if "," in value]
+        assert comma_values == []
+
     def test_the_page_announces_the_window_it_draws(self):
         """The caption is the only thing telling a teacher how far back it goes."""
         config = self._config()
@@ -1896,3 +1926,39 @@ class ChartRefreshTest(TestCase):
         """
         assert 60000 / 1000 >= READING_SAVE_INTERVAL_SECONDS
         assert 60000 / 1000 < CHART_WINDOW_MINUTES * 60
+
+
+class SeededProfileTranslationTest(TestCase):
+    """Seeded profile names are stored once, in English; the UI follows language."""
+
+    def test_teaching_profile_reads_romanian_on_the_config_page(self):
+        NoiseProfile.objects.create(
+            profile_type=NoiseProfile.ProfileType.TEACHING,
+            name="Teaching",
+            description="Moderate noise levels for normal teaching",
+            yellow_threshold=40,
+            red_threshold=70,
+        )
+
+        page = self.client.get(
+            "/plugins/edupi/noise_monitor/config/", HTTP_ACCEPT_LANGUAGE="ro"
+        ).content.decode()
+
+        assert "Predare" in page
+        assert "Niveluri moderate de zgomot pentru predare obișnuită" in page
+
+    def test_custom_profile_is_stored_with_translatable_description(self):
+        NoiseProfile.objects.create(
+            profile_type=NoiseProfile.ProfileType.CUSTOM,
+            name="Custom",
+            description="User-defined custom thresholds",
+            yellow_threshold=20,
+            red_threshold=40,
+        )
+
+        page = self.client.get(
+            "/plugins/edupi/noise_monitor/config/", HTTP_ACCEPT_LANGUAGE="ro"
+        ).content.decode()
+
+        assert "Personalizat" in page
+        assert "Praguri definite de utilizator" in page

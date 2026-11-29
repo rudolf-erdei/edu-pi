@@ -97,6 +97,10 @@ class TimerService:
         self._callback: Optional[Callable] = None
         self._last_update_time: float = 0.0
         self._is_paused: bool = False
+        # The pin set the current devices were built for. Re-initializing with
+        # the same pins reuses them: rebuilding claimed pins the old PWM
+        # objects still owned and logged "GPIO17 is already in use" every start.
+        self._pins: Optional[tuple] = None
 
     def initialize_gpio(
         self,
@@ -118,11 +122,18 @@ class TimerService:
         """
         try:
             self._brightness = brightness / 100.0
+            pins = (red_pin, green_pin, blue_pin, buzzer_pin)
+
+            if self._pins == pins and self._red_led is not None:
+                # Same hardware, new brightness: keep the devices, dim them.
+                self._set_led_color(0, 0, 0)
+                return
 
             self._red_led = PWMLED(red_pin)
             self._green_led = PWMLED(green_pin)
             self._blue_led = PWMLED(blue_pin)
             self._buzzer = Buzzer(buzzer_pin)
+            self._pins = pins
 
             logger.info(
                 f"GPIO initialized - RGB pins: {red_pin}, {green_pin}, {blue_pin}, Buzzer: {buzzer_pin}"
@@ -141,14 +152,22 @@ class TimerService:
 
         self._set_led_color(0, 0, 0)
 
-        if self._red_led:
-            self._red_led.off()
-        if self._green_led:
-            self._green_led.off()
-        if self._blue_led:
-            self._blue_led.off()
-        if self._buzzer:
-            self._buzzer.off()
+        for device in (
+            self._red_led,
+            self._green_led,
+            self._blue_led,
+            self._buzzer,
+        ):
+            if device is None:
+                continue
+            try:
+                device.off()
+                device.close()
+            except Exception as e:
+                logger.warning(f"Could not release a timer GPIO device: {e}")
+
+        self._red_led = self._green_led = self._blue_led = self._buzzer = None
+        self._pins = None
 
         logger.info("GPIO cleanup completed")
 

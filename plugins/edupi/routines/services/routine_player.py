@@ -35,6 +35,19 @@ class RoutinePlayer:
         self._is_ready = False
         self._audio_cache = {}  # line_index -> audio_path
 
+    def reset(self) -> None:
+        """Forget the loaded routine without writing to the database.
+
+        For tests and for a process starting over: an in-memory session that
+        outlives its rows would otherwise be saved against a deleted routine.
+        """
+        self._current_session = None
+        self._lines = []
+        self._audio_cache = {}
+        self._is_ready = False
+        self._on_line_change = None
+        self._on_status_change = None
+
     def load_routine(self, session, on_line_change=None, on_status_change=None):
         """Load a routine session for playback.
 
@@ -105,9 +118,18 @@ class RoutinePlayer:
         # Get audio for this line
         audio_path = self._audio_cache.get(line_index)
 
+        if self._on_line_change:
+            self._on_line_change(line_index, self._lines[line_index])
+
         if not audio_path:
-            logger.warning(f"No audio for line {line_index}")
-            return False
+            # No cached WAV — no TTS on this machine, or preload not run yet.
+            # The browser speaks the line with its own speech synthesis, so
+            # the session still advances: status, progress and the highlight
+            # stay honest instead of the session sitting in "pending".
+            logger.info(
+                "No cached audio for line %s; the browser will speak it", line_index
+            )
+            return True
 
         # Play audio with callback for next line
         def on_complete():
@@ -115,12 +137,7 @@ class RoutinePlayer:
                 # Auto-advance to next line if playing
                 self.next_line()
 
-        success = audio_player.play(audio_path, on_complete=on_complete)
-
-        if success and self._on_line_change:
-            self._on_line_change(line_index, self._lines[line_index])
-
-        return success
+        return audio_player.play(audio_path, on_complete=on_complete)
 
     def play(self) -> bool:
         """Start or resume playback.

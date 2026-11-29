@@ -74,6 +74,12 @@ The right-hand card has two ways to begin:
 
 Create or edit configurations from **Manage Configurations**.
 
+### Completion Sound
+
+When the timer ends, the page that started it plays a short three-beep tone in
+the browser (laptop or TV), if the session was started with the buzzer
+enabled. The optional Pi buzzer still sounds as well; no board needs one.
+
 ### LCD Display
 
 While a countdown runs, the robot's built-in screen shows the remaining time in

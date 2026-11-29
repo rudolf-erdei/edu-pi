@@ -449,3 +449,15 @@ def test_update_status_stays_readable_without_a_session():
 
     assert resp.status_code == 200
     assert "status" in resp.json()
+
+
+def test_pin_help_text_follows_the_interface_language():
+    """Eager gettext froze "4–8 digits." in English at import time."""
+    from django.utils import translation
+
+    from core.edupi_core.auth_views import SettingsPinForm
+
+    with translation.override("ro"):
+        help_text = str(SettingsPinForm().fields["pin"].help_text)
+
+    assert help_text == "4–8 cifre."

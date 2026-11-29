@@ -650,3 +650,84 @@ def test_the_platform_declares_a_default_storage_for_uploads():
     import config.settings as production
 
     assert "default" in production.STORAGES
+
+
+def test_year_cards_say_one_subject_not_one_subjects(client):
+    """Romanian: 1 materie, 2 materii; 1 element, 0 elemente.
+
+    The card used the plural string for every count, so a single subject read
+    "1 materii" — wrong in both languages.
+    """
+    year = Year.objects.create(name="I")
+    ClassGroup.objects.create(year=year, name="Matematică")
+
+    page = client.get(
+        reverse("lesson_library:index"), HTTP_ACCEPT_LANGUAGE="ro"
+    ).content.decode()
+
+    assert "1 materie · 0 elemente" in page
+    assert "1 materii" not in page
+
+
+def test_config_page_uses_singular_for_one_subject_and_one_item(client):
+    year = Year.objects.create(name="I")
+    group = ClassGroup.objects.create(year=year, name="Matematică")
+    lesson_type = LessonType.objects.create(name="Game", sort_order=0)
+    lesson = Lesson.objects.create(
+        title="Game",
+        class_group=group,
+        lesson_type=lesson_type,
+        original_filename="g.html",
+        size_bytes=13,
+    )
+    lesson.file.save("g.html", ContentFile(b"<html></html>"), save=True)
+
+    page = client.get(
+        reverse("lesson_library:config"), HTTP_ACCEPT_LANGUAGE="ro"
+    ).content.decode()
+
+    assert "1 materie" in page
+    assert "1 element" in page
+    assert "1 materii" not in page
+    assert "1 elemente" not in page
+
+
+def test_seeded_type_names_follow_the_interface_language(client):
+    """Seed rows are stored once, in English; the UI must still say Joc."""
+    year = Year.objects.create(name="I")
+    group = ClassGroup.objects.create(year=year, name="Matematică")
+    lesson_type = LessonType.objects.create(name="Game", sort_order=0)
+    lesson = Lesson.objects.create(
+        title="Balls",
+        class_group=group,
+        lesson_type=lesson_type,
+        original_filename="g.html",
+        size_bytes=13,
+    )
+    lesson.file.save("g.html", ContentFile(b"<html></html>"), save=True)
+
+    class_page = client.get(
+        reverse("lesson_library:class_group", args=[group.pk]),
+        HTTP_ACCEPT_LANGUAGE="ro",
+    ).content.decode()
+    item_page = client.get(
+        reverse("lesson_library:item", args=[lesson.pk]),
+        HTTP_ACCEPT_LANGUAGE="ro",
+    ).content.decode()
+
+    assert "Joc" in class_page
+    assert "Joc" in item_page
+    assert "Game" not in class_page.split("Problema")[0]
+
+
+def test_a_teacher_renamed_type_is_shown_exactly_as_typed(client):
+    year = Year.objects.create(name="I")
+    group = ClassGroup.objects.create(year=year, name="Matematică")
+    LessonType.objects.create(name="Jocul meu", sort_order=0)
+
+    page = client.get(
+        reverse("lesson_library:class_group", args=[group.pk]),
+        HTTP_ACCEPT_LANGUAGE="ro",
+    ).content.decode()
+
+    assert "Jocul meu" in page

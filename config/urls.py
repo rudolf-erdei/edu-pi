@@ -18,6 +18,7 @@ Including another URLconf
 from django.conf import settings
 from django.contrib import admin
 from django.urls import path, re_path, include
+from django.views.generic import RedirectView
 from django.views.i18n import JavaScriptCatalog
 
 from core.edupi_core.auth_views import (
@@ -53,6 +54,12 @@ urlpatterns = [
     path("i18n/", include("django.conf.urls.i18n")),
     # Translation catalog for JavaScript (gettext/ngettext in static JS)
     path("jsi18n/", JavaScriptCatalog.as_view(), name="javascript-catalog"),
+    # The Updates UI lives on Settings; a bare /updates/ was a 404.
+    path(
+        "updates/",
+        RedirectView.as_view(url="/settings/?tab=updates", permanent=False),
+        name="updates_redirect",
+    ),
     # System updates
     path("updates/", include("core.update_system.urls")),
     # Safe shutdown (poweroff via sudoers; UI button on dashboard)

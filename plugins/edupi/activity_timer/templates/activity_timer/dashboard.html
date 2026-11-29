@@ -59,7 +59,7 @@
                         {% if default_config %}
                             <p class="text-sm">
                                 <strong>{% trans "Configuration:" %}</strong> 
-                                <span id="current-config-name">{{ default_config.name }}</span>
+                                <span id="current-config-name">{{ default_config.display_name }}</span>
                             </p>
                             <p class="text-sm">
                                 <strong>{% trans "Duration:" %}</strong> 
@@ -175,6 +175,44 @@
 <script>
 let currentSessionId = null;
 let statusCheckInterval = null;
+let audioContext = null;
+let buzzerWanted = false;
+let hadActiveSession = false;
+
+// The completion tone comes from this page, not the Pi. The buzzer is optional
+// hardware and many boards have no speaker; the laptop or TV showing the timer
+// is where the class hears it. The context is created on the Start click, so
+// the browser's autoplay rules allow it to sound later.
+function ensureAudio() {
+    if (!audioContext) {
+        const Ctor = window.AudioContext || window.webkitAudioContext;
+        if (!Ctor) return null;
+        audioContext = new Ctor();
+    }
+    if (audioContext.state === 'suspended') {
+        audioContext.resume();
+    }
+    return audioContext;
+}
+
+function beepTimerDone() {
+    if (!buzzerWanted) return;
+    const context = ensureAudio();
+    if (!context) return;
+    const start = context.currentTime;
+    [0, 0.35, 0.7].forEach((offset) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = 'square';
+        oscillator.frequency.value = 880;
+        gain.gain.setValueAtTime(0.0001, start + offset);
+        gain.gain.exponentialRampToValueAtTime(0.2, start + offset + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.22);
+        oscillator.connect(gain).connect(context.destination);
+        oscillator.start(start + offset);
+        oscillator.stop(start + offset + 0.25);
+    });
+}
 
 function updateTimerDisplay(session) {
     if (!session) {
@@ -248,9 +286,19 @@ function startTimer(configId = null) {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
+            ensureAudio();
+            buzzerWanted = data.enable_buzzer !== false;
+            hadActiveSession = true;
             updateTimerDisplay(data);
             updateButtons('running');
             startStatusCheck();
+
+            const name = document.getElementById('current-config-name');
+            const duration = document.getElementById('current-duration');
+            if (name && data.config_name) { name.textContent = data.config_name; }
+            if (duration) {
+                duration.textContent = Math.round(data.duration_seconds / 60);
+            }
         } else {
             alert('Error: ' + data.error);
         }
@@ -276,6 +324,9 @@ function startQuickTimer() {
             alert('Error: ' + (data.error || '{% trans "Could not start the timer" %}'));
             return;
         }
+        ensureAudio();
+        buzzerWanted = data.enable_buzzer !== false;
+        hadActiveSession = true;
         updateTimerDisplay(data);
         updateButtons('running');
         startStatusCheck();
@@ -349,6 +400,8 @@ function stopTimer() {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
+            buzzerWanted = false;
+            hadActiveSession = false;
             updateButtons(null);
             updateTimerDisplay(null);
             stopStatusCheck();
@@ -362,6 +415,7 @@ function checkStatus() {
         .then(response => response.json())
         .then(data => {
             if (data.has_active_session) {
+                hadActiveSession = true;
                 updateTimerDisplay(data.session);
                 updateButtons(data.session.status);
                 
@@ -371,6 +425,10 @@ function checkStatus() {
                     setTimeout(() => updateTimerDisplay(null), 3000);
                 }
             } else {
+                if (hadActiveSession) {
+                    beepTimerDone();
+                }
+                hadActiveSession = false;
                 updateButtons(null);
                 updateTimerDisplay(null);
                 stopStatusCheck();

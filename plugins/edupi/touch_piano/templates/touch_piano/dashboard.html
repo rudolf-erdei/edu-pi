@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n l10n %}
 
 {% block title %}{{ title }} - Tinko{% endblock %}
 
 {% block content %}
 <div class="container mx-auto px-4 py-8">
     <!-- Header -->
-    <div class="flex justify-between items-center mb-8">
+    <div class="flex flex-wrap justify-between items-center gap-4 mb-8">
         <h1 class="text-4xl font-bold text-primary">
             <i class="fas fa-music mr-3"></i>{{ title }}
         </h1>
-        <div class="flex gap-4">
+        <div class="flex flex-wrap gap-3">
             <a href="{% url 'touch_piano:instructions' %}" class="btn btn-outline btn-info">
                 <i class="fas fa-book mr-2"></i>{% trans "Setup Guide" %}
             </a>
@@ -39,6 +39,7 @@
                             style="background-color: {{ key.color }};"
                             data-key-number="{{ key.key_number }}"
                             data-note="{{ key.note }}"
+                            data-frequency="{{ key.frequency|unlocalize }}"
                             onmousedown="onKeyPress({{ key.key_number }})"
                             onmouseup="onKeyRelease({{ key.key_number }})"
                             onmouseleave="onKeyRelease({{ key.key_number }})"
@@ -61,7 +62,7 @@
                     <div id="session-info" class="mt-4 p-4 bg-base-200 rounded-lg {% if not current_session %}hidden{% endif %}">
                         <div class="flex justify-between items-center">
                             <div>
-                                <p class="text-sm"><strong>{% trans "Active Session:" %}</strong> <span id="session-config-name">{{ current_session.config.name|default:"N/A" }}</span></p>
+                                <p class="text-sm"><strong>{% trans "Active Session:" %}</strong> <span id="session-config-name">{{ current_session.config.display_name|default:"N/A" }}</span></p>
                                 <p class="text-sm"><strong>{% trans "Total Presses:" %}</strong> <span id="session-presses">{{ current_session.total_key_presses|default:0 }}</span></p>
                             </div>
                             <div class="text-right">
@@ -142,7 +143,7 @@
                         {% for session in recent_sessions|default:""|slice:":10" %}
                             <tr>
                                 <td>{{ session.id }}</td>
-                                <td>{{ session.config.name|default:"N/A" }}</td>
+                                <td>{{ session.config.display_name|default:"N/A" }}</td>
                                 <td>{{ session.total_key_presses }}</td>
                                 <td>
                                     <span class="badge {% if session.is_active %}badge-success{% else %}badge-ghost{% endif %}">
@@ -190,10 +191,57 @@ let currentSessionId = {{ current_session.id|default:"null" }};
 let statusCheckInterval = null;
 let pressedKeys = new Set();
 
+// Sound comes from this page, not the Pi. Many classroom installs have no
+// speaker on the board; the laptop or TV showing the dashboard is where the
+// class actually hears it. A sine plus its octave gives a soft piano-ish tone
+// with no audio files, so it also works offline.
+let audioContext = null;
+
+function audioContextForGesture() {
+    if (!audioContext) {
+        const Ctor = window.AudioContext || window.webkitAudioContext;
+        if (!Ctor) return null;
+        audioContext = new Ctor();
+    }
+    if (audioContext.state === 'suspended') {
+        audioContext.resume();
+    }
+    return audioContext;
+}
+
+function playNote(keyNumber) {
+    const element = document.getElementById(`piano-key-${keyNumber}`);
+    const frequency = element ? parseFloat(element.dataset.frequency) : NaN;
+    if (!frequency) return;
+
+    const context = audioContextForGesture();
+    if (!context) return;
+
+    const now = context.currentTime;
+    const envelope = context.createGain();
+    envelope.gain.setValueAtTime(0.0001, now);
+    envelope.gain.exponentialRampToValueAtTime(0.35, now + 0.012);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
+    envelope.connect(context.destination);
+
+    [[frequency, 1.0], [frequency * 2, 0.25]].forEach(([hz, level]) => {
+        const oscillator = context.createOscillator();
+        const partial = context.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.value = hz;
+        partial.gain.value = level;
+        oscillator.connect(partial).connect(envelope);
+        oscillator.start(now);
+        oscillator.stop(now + 1.5);
+    });
+}
+
 function onKeyPress(keyNumber) {
     if (pressedKeys.has(keyNumber)) return;
     pressedKeys.add(keyNumber);
-    
+
+    playNote(keyNumber);
+
     // Visual feedback
     const keyElement = document.getElementById(`piano-key-${keyNumber}`);
     if (keyElement) {

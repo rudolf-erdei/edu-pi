@@ -64,10 +64,6 @@ class RoutinePlayerView(View):
         routine = get_object_or_404(Routine, id=routine_id, is_active=True)
         lines = routine.get_lines()
 
-        # TODO: SCREEN - Initialize screen display for external display
-        # This would integrate with the external screen API when available
-        logger.info(f"TODO: SCREEN - Initialize display for routine: {routine.title}")
-
         context = {
             "title": routine.title,
             "routine": routine,
@@ -246,9 +242,6 @@ class RoutineControlView(View):
             on_status_change=self._on_status_change,
         )
 
-        # TODO: SCREEN - Display routine title on external screen
-        logger.info(f"TODO: SCREEN - Display title: {routine.title}")
-
         return JsonResponse(
             {
                 "success": True,
@@ -293,9 +286,6 @@ class RoutineControlView(View):
         """Stop playback."""
         success = routine_player.stop()
 
-        # TODO: SCREEN - Clear external screen
-        logger.info("TODO: SCREEN - Clear display")
-
         return JsonResponse(
             {
                 "success": success,
@@ -325,10 +315,8 @@ class RoutineControlView(View):
 
     def _on_line_change(self, line_index, line_text):
         """Callback when line changes."""
-        # TODO: SCREEN - Update external display with current line
-        logger.info(f"TODO: SCREEN - Display line {line_index}: {line_text[:50]}...")
-
-        # Could emit WebSocket event here for real-time sync
+        # The player page updates its own display; the robot LCD belongs to
+        # the mood service and the timer, not to routines.
         pass
 
     def _on_status_change(self, status):

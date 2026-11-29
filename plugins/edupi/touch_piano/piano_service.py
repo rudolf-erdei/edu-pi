@@ -239,7 +239,6 @@ class PianoService:
 
                 # Create digital input with pull-up resistor
                 device = DigitalInputDevice(gpio_pin, pull_up=True)
-                device._name = f"Key{key_num}"
 
                 # Set up callbacks
                 device.when_pressed = lambda k=key_num: self._on_key_pressed(k)
@@ -341,12 +340,15 @@ class PianoService:
                 except Exception as e:
                     logger.error(f"Failed to load sound for key {key_num}: {e}")
 
-    def _on_key_pressed(self, key_num: int) -> None:
+    def _on_key_pressed(self, key_num: int, play_audio: bool = True) -> None:
         """
         Handle key press event.
 
         Args:
             key_num: The key number (1-6)
+            play_audio: Play the rendered note on this machine. Web presses
+                pass False: the browser plays it, and a board with speakers
+                would otherwise sound the note twice.
         """
         if key_num in self._key_states and self._key_states[key_num]:
             return  # Already pressed
@@ -356,8 +358,8 @@ class PianoService:
 
         logger.debug(f"Key {key_num} pressed")
 
-        # Play sound
-        self._play_note(key_num)
+        if play_audio:
+            self._play_note(key_num)
 
         # Notify callback
         if self._key_press_callback:
@@ -603,14 +605,30 @@ class PianoService:
         except Exception as e:
             logger.error(f"Error cleaning up temp directory: {e}")
 
-    def simulate_key_press(self, key_num: int) -> None:
+    def simulate_key_press(self, key_num: int, play_audio: bool = True) -> None:
         """
         Simulate a key press (for testing and web interface).
 
         Args:
             key_num: The key number (1-6)
+            play_audio: Play on this machine; False for web presses, which
+                the browser sounds itself.
         """
-        self._on_key_pressed(key_num)
+        self._on_key_pressed(key_num, play_audio=play_audio)
+
+    def prepare_for_web_play(self) -> None:
+        """Get audio and touch inputs ready for a session-less web press.
+
+        Called on every web key press, so each part is initialized only when
+        missing: rebuilding the six inputs per click closed and reopened them
+        and re-logged GPIO errors.
+        """
+        if not self._audio_initialized:
+            self.initialize_audio(volume=80)
+        if not self._gpio_devices:
+            self.initialize_gpio()
+        if not self._sounds:
+            self.load_note_sounds()
 
     def simulate_key_release(self, key_num: int) -> None:
         """

@@ -44,6 +44,18 @@ msgstr "Control iluminare din spate"
 msgid "Backlight brightness (0-100%)"
 msgstr "Luminozitate iluminare din spate (0-100%)"
 
+msgid "Rotation"
+msgstr "Rotație"
+
+msgid "Backlight"
+msgstr "Iluminare din spate"
+
+msgid "Contrast"
+msgstr "Contrast"
+
+msgid "Show smile on startup"
+msgstr "Afișează față zâmbitoare la pornire"
+
 #, python-format
 msgid "Backlight set to %(brightness)s%%"
 msgstr "Iluminarea din spate setată la %(brightness)s%%"

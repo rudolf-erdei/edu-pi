@@ -102,7 +102,7 @@ Tinko is an educational platform running on Raspberry Pi, designed for interacti
 **Technical Notes**:
 
 - Capacitive touch sensing (can use resistors or dedicated sensors)
-- Audio output via 3.5mm jack or USB audio
+- Audio output in the browser on the laptop/TV; the Pi speaker is optional
 - Synthesize piano notes with pygame/midi
 - Pull-up resistors required on input pins
 
@@ -563,6 +563,72 @@ internet access.
   the manifest statistics
 
 **Access**: http://localhost:8000/plugins/edupi/manuals/
+
+
+### Feature 15: Browser audio and live-test fixes (2026-11-29) ✅
+
+**Priority**: High
+
+**Status**: ✅ **COMPLETED**
+
+**User Story**: As a teacher with a board that has no speaker, I want the piano,
+the routines and the timer's end signal to sound through the laptop or TV
+showing the dashboard — and the pages I already use must stop showing the
+half-baked edges found in a live run on the field Pi.
+
+**Acceptance Criteria**:
+
+- [x] Web piano keys play in the browser with the Web Audio API (a sine plus
+      its octave, no files, works offline); the Pi speaker is optional
+- [x] Routine playback reads each line with the browser's speech synthesis,
+      advances the tracked line on the server as it speaks, and pauses,
+      resumes and stops the voice with the buttons and keys
+- [x] The activity timer's completion tone plays in the browser (three beeps)
+      when the session was started with the buzzer enabled
+- [x] Noise history chart renders valid SVG in Romanian: geometry is never
+      localized (`150,8` made browsers drop every coordinate)
+- [x] Touch Piano GPIO initializes on current gpiozero (the private `_name`
+      assignment aborted the whole key mapping)
+- [x] Timer LED pins are initialized once; a second start no longer logs
+      "GPIO17 is already in use"
+- [x] Sessions left `running`/`paused` by a restart are cancelled at boot
+- [x] Preset buttons on the timer config page create a configuration once and
+      reuse it afterwards; the timer box shows the started config's name
+- [x] Seeded records follow the interface language: lesson types, noise
+      profiles, piano default config, routine categories, timer config names
+- [x] Singular counts: 1 materie / 1 element / 1 manual
+- [x] Form labels and help texts follow the language (LCD settings, PIN form),
+      and the plugin admin page is translated
+- [x] `/updates/` redirects to Settings → Updates instead of a 404
+- [x] Header and tab strips wrap on a phone-width screen; the navbar brand no
+      longer spills below the bar
+- [x] Dead `TODO: SCREEN` hooks removed from routines; the LCD belongs to the
+      mood service and the timer
+
+**Technical Implementation**:
+
+- Piano: `data-frequency` on each key; `playNote()` in the dashboard builds an
+  oscillator + envelope; `simulate_key_press(play_audio=False)` keeps the Pi
+  silent for web presses, while physical keys still use the local output
+- Routines: `player.html` speaks `routineLines` via `SpeechSynthesisUtterance`
+  (language map, `tts_speed` as rate), posts `play`, and drives `next` when an
+  utterance ends; `RoutinePlayer.play_line()` now advances the session even
+  with no cached WAV and `reset()` drops state without a DB write
+- Timer: `beepTimerDone()` runs on the running→absent transition; `_pins`
+  makes `initialize_gpio()` idempotent; `cancel_orphaned_sessions()` runs in
+  plugin `boot()`
+- `{% localize off %}` around the chart SVG; `gettext_lazy` in LCD forms and
+  models and the PIN form; `display_name` / `display_description` properties on
+  seeded models, mirroring `TimerPreset`
+
+**Tests**: `tests/test_touch_piano.py`, `tests/test_routines_playback.py`,
+`tests/test_activity_timer.py`, `plugins/edupi/noise_monitor/tests.py`,
+`tests/test_lesson_library.py`, `tests/test_manuals.py`,
+`tests/test_lcd_faces.py`, `tests/test_settings_auth.py`,
+`tests/test_plugin_settings_tabs.py`, `tests/test_update_system.py` — full
+suite 816 passed.
+
+**Access**: all plugin pages and Settings
 
 
 ### Feature 7: Plugin System (OctoberCMS-style) ✅

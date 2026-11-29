@@ -5,17 +5,17 @@
 {% block content %}
 <div id="content-main">
     <div class="module">
-        <h2>Installed Plugins</h2>
+        <h2>{% trans "Installed Plugins" %}</h2>
         
         <div class="dashboard-stats" style="margin-bottom: 20px;">
             <div style="display: flex; gap: 20px; margin-bottom: 20px;">
                 <div style="background: #f8f9fa; padding: 15px; border-radius: 5px; border-left: 4px solid #28a745;">
                     <strong style="font-size: 24px; color: #28a745;">{{ enabled_plugins }}</strong>
-                    <div style="color: #666;">Enabled</div>
+                    <div style="color: #666;">{% trans "Enabled" %}</div>
                 </div>
                 <div style="background: #f8f9fa; padding: 15px; border-radius: 5px; border-left: 4px solid #007bff;">
                     <strong style="font-size: 24px; color: #007bff;">{{ total_plugins }}</strong>
-                    <div style="color: #666;">Total Installed</div>
+                    <div style="color: #666;">{% trans "Total Installed" %}</div>
                 </div>
             </div>
         </div>
@@ -23,12 +23,12 @@
         <table class="table table-striped">
             <thead>
                 <tr>
-                    <th>Name</th>
-                    <th>Version</th>
-                    <th>Author</th>
-                    <th>Description</th>
-                    <th>Status</th>
-                    <th>Last Updated</th>
+                    <th>{% trans "Name" %}</th>
+                    <th>{% trans "Version" %}</th>
+                    <th>{% trans "Author" %}</th>
+                    <th>{% trans "Description" %}</th>
+                    <th>{% trans "Status" %}</th>
+                    <th>{% trans "Last Updated" %}</th>
                 </tr>
             </thead>
             <tbody>
@@ -37,21 +37,21 @@
                     <td>
                         {% if plugin.is_enabled and plugin.plugin_path in plugin_urls %}
                             <a href="{{ plugin_urls|dict_get:plugin.plugin_path }}" style="text-decoration: none; color: inherit;">
-                                <strong>{{ plugin.name }}</strong>
+                                <strong>{% translate plugin.name %}</strong>
                             </a>
                         {% else %}
-                            <strong>{{ plugin.name }}</strong>
+                            <strong>{% translate plugin.name %}</strong>
                         {% endif %}
                         <br><small style="color: #666;">{{ plugin.plugin_path }}</small>
                     </td>
                     <td><code>{{ plugin.version }}</code></td>
                     <td>{{ plugin.author|default:"-" }}</td>
-                    <td>{{ plugin.description|truncatechars:50|default:"-" }}</td>
+                    <td>{% translate plugin.description as plugin_description %}{{ plugin_description|truncatechars:50|default:"-" }}</td>
                     <td>
                         {% if plugin.is_enabled %}
-                            <span style="color: #28a745; font-weight: bold;">✓ Active</span>
+                            <span style="color: #28a745; font-weight: bold;">✓ {% trans "Active" %}</span>
                         {% else %}
-                            <span style="color: #dc3545;">✗ Disabled</span>
+                            <span style="color: #dc3545;">✗ {% trans "Disabled" %}</span>
                         {% endif %}
                     </td>
                     <td>{{ plugin.updated_at|date:"Y-m-d H:i" }}</td>
@@ -59,7 +59,7 @@
                 {% empty %}
                 <tr>
                     <td colspan="6" style="text-align: center; padding: 30px; color: #666;">
-                        No plugins installed yet.
+                        {% trans "No plugins installed yet." %}
                     </td>
                 </tr>
                 {% endfor %}
@@ -69,13 +69,13 @@
 
     {% if runtime_plugins %}
     <div class="module" style="margin-top: 30px;">
-        <h2>Runtime Plugin Information</h2>
+        <h2>{% trans "Runtime Plugin Information" %}</h2>
         <table class="table">
             <thead>
                 <tr>
-                    <th>Plugin Path</th>
-                    <th>Status</th>
-                    <th>GPIO Pins</th>
+                    <th>{% trans "Plugin Path" %}</th>
+                    <th>{% trans "Status" %}</th>
+                    <th>{% trans "GPIO Pins" %}</th>
                 </tr>
             </thead>
             <tbody>
@@ -84,16 +84,16 @@
                     <td><code>{{ path }}</code></td>
                     <td>
                         {% if plugin.enabled %}
-                            <span style="color: #28a745;">Running</span>
+                            <span style="color: #28a745;">{% trans "Running" %}</span>
                         {% else %}
-                            <span style="color: #6c757d;">Stopped</span>
+                            <span style="color: #6c757d;">{% trans "Stopped" %}</span>
                         {% endif %}
                     </td>
                     <td>
                         {% if plugin.gpio_pins %}
                             {{ plugin.gpio_pins|join:", " }}
                         {% else %}
-                            <span style="color: #999;">None</span>
+                            <span style="color: #999;">{% trans "None" %}</span>
                         {% endif %}
                     </td>
                 </tr>

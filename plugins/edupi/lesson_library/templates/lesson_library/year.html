@@ -26,7 +26,7 @@
     <a href="{% url 'lesson_library:class_group' cls.pk %}" class="card bg-base-100 shadow-xl hover:shadow-2xl transition-shadow">
       <div class="card-body">
         <h2 class="card-title">{{ cls.name }}</h2>
-        <p class="text-base-content/60">{{ cls.lesson_count }} {% trans "items" %}</p>
+        <p class="text-base-content/60">{% if cls.lesson_count == 1 %}1 {% trans "item" %}{% else %}{{ cls.lesson_count }} {% trans "items" %}{% endif %}</p>
       </div>
     </a>
     {% endfor %}

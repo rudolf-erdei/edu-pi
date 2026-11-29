@@ -69,6 +69,12 @@ class ClassGroup(models.Model):
 class LessonType(models.Model):
     """What an item is: a game, a lesson, an exercise, ..."""
 
+    # The names seeded on first registration. They are stored once, in
+    # whatever language the process ran in (English), and shown through
+    # display_name so the shelf can follow the interface language later.
+    # Any other name is the teacher's own and is shown exactly as typed.
+    SEEDED_NAMES = ("Game", "Lesson", "Exercise")
+
     name = models.CharField(max_length=100, unique=True)
     sort_order = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -80,8 +86,16 @@ class LessonType(models.Model):
         verbose_name_plural = _("Types")
         ordering = ["sort_order", "name"]
 
-    def __str__(self) -> str:
+    @property
+    def display_name(self) -> str:
+        from django.utils.translation import gettext
+
+        if self.name in self.SEEDED_NAMES:
+            return gettext(self.name)
         return self.name
+
+    def __str__(self) -> str:
+        return self.display_name
 
 
 class Lesson(models.Model):

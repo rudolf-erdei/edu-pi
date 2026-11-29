@@ -111,6 +111,9 @@ msgstr "Configurație"
 msgid "Configuration created successfully"
 msgstr "Configurație creată cu succes"
 
+msgid "Configuration already exists"
+msgstr "Configurația există deja"
+
 msgid "Configuration deleted successfully"
 msgstr "Configurație ștearsă cu succes"
 

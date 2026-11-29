@@ -208,6 +208,9 @@ class TimerControlView(View):
             {
                 "success": True,
                 "session_id": session.id,
+                "config_name": (
+                    config.display_name if config else _("Custom timer")
+                ),
                 "status": session.status,
                 "status_display": session.get_status_display(),
                 "duration_seconds": duration_seconds,
@@ -316,18 +319,32 @@ class TimerConfigCreateView(View):
         return render(request, "activity_timer/config_form.html", context)
 
     def post(self, request):
-        """Handle form submission."""
-        form = TimerConfigForm(request.POST)
+        """Handle form submission.
 
-        if form.is_valid():
-            form.save()
-            return JsonResponse(
-                {
-                    "success": True,
-                    "message": _("Configuration created successfully"),
-                }
-            )
-        else:
+        The preset buttons post only a name and a duration and pass
+        ``reuse=1``. They used to fail validation (the colour fields are
+        required) and, when made to pass, added a new identical row on every
+        press — the duplication migration 0004 had to clean up. A reuse
+        request fills the missing defaults and returns the existing config.
+        """
+        data = request.POST
+        reuse = bool(request.POST.get("reuse"))
+        if reuse:
+            data = request.POST.copy()
+            for field, value in {
+                "warning_threshold_percent": 20,
+                "enable_buzzer": "on",
+                "display_color": "#3B82F6",
+                "led_color_start": "#00FF00",
+                "led_color_warning": "#FFFF00",
+                "led_color_end": "#FF0000",
+                "is_active": "on",
+            }.items():
+                data.setdefault(field, value)
+
+        form = TimerConfigForm(data)
+
+        if not form.is_valid():
             return JsonResponse(
                 {
                     "success": False,
@@ -335,6 +352,28 @@ class TimerConfigCreateView(View):
                 },
                 status=400,
             )
+
+        if reuse:
+            existing = TimerConfig.objects.filter(name=form.cleaned_data["name"]).first()
+            if existing:
+                return JsonResponse(
+                    {
+                        "success": True,
+                        "reused": True,
+                        "config_id": existing.id,
+                        "message": _("Configuration already exists"),
+                    }
+                )
+
+        config = form.save()
+        return JsonResponse(
+            {
+                "success": True,
+                "reused": False,
+                "config_id": config.id,
+                "message": _("Configuration created successfully"),
+            }
+        )
 
 
 class TimerConfigUpdateView(View):

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n l10n %}
 
 {% block title %}{{ title }}{% endblock %}
 
@@ -126,9 +126,13 @@
     </div>
 </div>
 
+{{ lines|json_script:"routine-lines" }}
 <script>
 const routineId = {{ routine.id }};
 const totalLines = {{ line_count }};
+const routineLines = JSON.parse(document.getElementById('routine-lines').textContent);
+const routineLanguage = '{{ routine.tts_language|escapejs }}';
+const routineSpeed = {{ routine.tts_speed|unlocalize }};
 let currentLineIndex = -1;
 let isPlaying = false;
 let isPaused = false;
@@ -196,11 +200,22 @@ async function startRoutine() {
         
         const data = await response.json();
         if (data.success) {
+            // Tell the server the session is playing so status and progress
+            // are real; the sound itself comes from this page.
+            await fetch('/plugins/edupi/routines/api/control/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({ action: 'play' })
+            });
             isPlaying = true;
             isPaused = false;
             updatePlayButton();
             updateControls();
-            playLine(0);
+            updateStatus('playing');
+            speakLine(0);
         } else {
             alert(data.error || '{% trans "Error starting routine" %}');
         }
@@ -233,9 +248,11 @@ async function togglePlayPause() {
             if (isPlaying) {
                 isPlaying = false;
                 isPaused = true;
+                pauseSpeech();
             } else {
                 isPlaying = true;
                 isPaused = false;
+                resumeSpeech();
             }
             updatePlayButton();
             updateStatus(isPlaying ? 'playing' : 'paused');
@@ -259,8 +276,9 @@ async function nextLine() {
         
         const data = await response.json();
         if (data.success) {
-            currentLineIndex++;
-            // Line will update via WebSocket
+            speakLine(currentLineIndex + 1);
+        } else {
+            routineCompleted();
         }
     } catch (error) {
         console.error('Error going to next line:', error);
@@ -281,8 +299,7 @@ async function prevLine() {
         
         const data = await response.json();
         if (data.success) {
-            currentLineIndex--;
-            // Line will update via WebSocket
+            speakLine(currentLineIndex - 1);
         }
     } catch (error) {
         console.error('Error going to previous line:', error);
@@ -291,6 +308,7 @@ async function prevLine() {
 
 // Stop routine
 async function stopRoutine() {
+    stopSpeech();
     try {
         const response = await fetch('/plugins/edupi/routines/api/control/', {
             method: 'POST',
@@ -323,7 +341,67 @@ async function stopRoutine() {
 // Play specific line
 function playLine(index) {
     currentLineIndex = index;
-    highlightLine(index);
+    highlightLine(index, routineLines[index]);
+}
+
+// Speech comes from this page's own voice, not the Pi: many classroom
+// installs have no speaker on the board, and the laptop or TV showing the
+// player is where the class actually hears the routine. The server still
+// tracks the line, so status and progress stay right.
+function speechAvailable() {
+    return 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+}
+
+function speechLang(code) {
+    const languages = {
+        en: 'en-US', ro: 'ro-RO', es: 'es-ES', fr: 'fr-FR',
+        de: 'de-DE', hu: 'hu-HU', it: 'it-IT'
+    };
+    return languages[code] || code || 'en-US';
+}
+
+function stopSpeech() {
+    if (speechAvailable()) {
+        window.speechSynthesis.cancel();
+    }
+}
+
+function pauseSpeech() {
+    if (speechAvailable()) {
+        window.speechSynthesis.pause();
+    }
+}
+
+function resumeSpeech() {
+    if (speechAvailable()) {
+        window.speechSynthesis.resume();
+    }
+}
+
+function speakLine(index) {
+    if (index < 0 || index >= routineLines.length) {
+        return;
+    }
+    playLine(index);
+
+    if (!speechAvailable()) {
+        if (!window.__routineSpeechWarned) {
+            window.__routineSpeechWarned = true;
+            alert('{% trans "This browser cannot read the routine aloud." %}');
+        }
+        return;
+    }
+
+    stopSpeech();
+    const utterance = new SpeechSynthesisUtterance(routineLines[index]);
+    utterance.lang = speechLang(routineLanguage);
+    utterance.rate = Math.min(2, Math.max(0.5, routineSpeed || 1));
+    utterance.onend = function() {
+        if (isPlaying && !isPaused && currentLineIndex === index) {
+            nextLine();
+        }
+    };
+    window.speechSynthesis.speak(utterance);
 }
 
 // Highlight current line

@@ -30,6 +30,13 @@ Three text-to-speech engines available:
 
 **Recommendation**: Use pyttsx3 for offline reliability, edge-tts when internet is available.
 
+!!! note "Where the sound comes from"
+    The player page reads the routine aloud **in the browser**, using the
+    system voice of the laptop, tablet or TV showing it. The Pi needs no
+    speaker or TTS engine. The routine's language and speed settings choose
+    the browser voice and reading rate. If the browser has no speech support,
+    the player says so instead of failing silently.
+
 ### Audio File Upload
 
 Override TTS with custom audio files:
@@ -246,10 +253,10 @@ Less Good:
 
 ### No Audio Output
 
-1. Check speaker/headphone connection
-2. Verify volume is up
-3. Test with: `speaker-test -t wav`
-4. Check audio device in settings
+1. Check the volume and mute state of the laptop/TV showing the player
+2. Make sure the browser has a voice for the routine's language
+3. Press Play once in the page (browsers block speech before interaction)
+4. On the Pi itself, `speaker-test -t wav` checks the optional local output
 
 ### TTS Not Working
 

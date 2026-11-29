@@ -29,7 +29,7 @@
     {% for t in types %}
     <a href="{% url 'lesson_library:class_group' class_group.pk %}?type={{ t.pk }}"
        class="btn btn-sm {% if selected_type == t.pk %}btn-primary{% else %}btn-ghost{% endif %}">
-      {{ t.name }} ({{ t.count }})
+      {{ t.display_name }} ({{ t.count }})
     </a>
     {% endfor %}
   </div>
@@ -45,7 +45,7 @@
               <a href="{% url 'lesson_library:item' lesson.pk %}" class="link link-hover">{{ lesson.title }}</a>
             </h2>
             <div class="flex flex-wrap items-center gap-2 text-sm text-base-content/60 mt-1">
-              <span class="badge badge-outline">{{ lesson.lesson_type.name }}</span>
+              <span class="badge badge-outline">{{ lesson.lesson_type.display_name }}</span>
               <span>{{ lesson.created_at|date:"Y-m-d" }}</span>
               <span>{{ lesson.size_bytes }} B</span>
               {% if lesson.external_refs %}

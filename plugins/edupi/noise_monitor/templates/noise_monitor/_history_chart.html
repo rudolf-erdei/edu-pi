@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n l10n %}
 {# The Noise Over Time card. Included by the dashboard and rendered on its own #}
 {# by NoiseHistoryChartView, which is what the page re-fetches to keep the     #}
 {# graph current. It carries an id for that swap: the script replaces this      #}
@@ -12,6 +12,10 @@
 
         {% if chart.has_data %}
             {# Inline SVG, drawn from geometry the view worked out. #}
+            {# localize off: SVG attributes are machine numbers. With the    #}
+            {# Romanian catalog active Django printed 150,8 and 0,14, which   #}
+            {# a browser rejects — the grid, bands and labels collapsed.      #}
+            {% localize off %}
             <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}"
                  class="noise-history-chart w-full h-auto text-base-content max-h-64 mt-2"
                  role="img"
@@ -77,6 +81,7 @@
                       text-anchor="end" font-size="11"
                       fill="currentColor" fill-opacity="0.6">{{ chart.last_label }}</text>
             </svg>
+            {% endlocalize %}
 
             <div class="flex flex-wrap gap-4 mt-2 text-sm">
                 <div class="flex items-center gap-2">

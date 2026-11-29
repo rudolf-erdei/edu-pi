@@ -88,6 +88,15 @@ msgstr "Conținut"
 msgid "Cooldown"
 msgstr "Răcire"
 
+msgid "Routines to warm up before activities"
+msgstr "Rutine de încălzire înainte de activități"
+
+msgid "Routines for transitioning between activities"
+msgstr "Rutine pentru trecerea între activități"
+
+msgid "Routines to cool down after activities"
+msgstr "Rutine de relaxare după activități"
+
 msgid "Create"
 msgstr "Creează"
 
@@ -195,6 +204,9 @@ msgstr "Eroare la pornirea rutinei"
 
 msgid "Error stopping routine"
 msgstr "Eroare la oprirea rutinei"
+
+msgid "This browser cannot read the routine aloud."
+msgstr "Acest browser nu poate citi rutina cu voce tare."
 
 msgid "Event code for Next button"
 msgstr "Cod eveniment pentru butonul Înainte"

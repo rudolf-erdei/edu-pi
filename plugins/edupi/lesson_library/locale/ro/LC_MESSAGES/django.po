@@ -256,5 +256,11 @@ msgstr "Ani, materii, tipuri și raftul de încărcări"
 msgid "classes"
 msgstr "materii"
 
+msgid "class"
+msgstr "materie"
+
+msgid "item"
+msgstr "element"
+
 msgid "items"
 msgstr "elemente"

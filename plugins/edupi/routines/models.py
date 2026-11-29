@@ -63,8 +63,41 @@ class RoutineCategory(models.Model):
         verbose_name_plural = _("Routine Categories")
         ordering = ["order", "name"]
 
-    def __str__(self):
+    SEEDED = {
+        "warm_up": ("Warm-up", "Routines to warm up before activities"),
+        "transition": (
+            "Transition",
+            "Routines for transitioning between activities",
+        ),
+        "cooldown": ("Cooldown", "Routines to cool down after activities"),
+    }
+
+    @property
+    def display_name(self) -> str:
+        """The category name in the interface language.
+
+        The three default categories are seeded once, in English, and shown
+        through this property so a Romanian dashboard does not mix languages.
+        A name the teacher typed comes back unchanged.
+        """
+        from django.utils.translation import gettext
+
+        seeded = self.SEEDED.get(self.category_type)
+        if seeded and self.name == seeded[0]:
+            return gettext(self.name)
         return self.name
+
+    @property
+    def display_description(self) -> str:
+        from django.utils.translation import gettext
+
+        seeded = self.SEEDED.get(self.category_type)
+        if seeded and self.description == seeded[1]:
+            return gettext(self.description)
+        return self.description
+
+    def __str__(self):
+        return self.display_name
 
 
 class Routine(models.Model):

@@ -2,6 +2,7 @@
 
 import importlib
 
+import pytest
 from PIL import Image, ImageDraw
 
 
@@ -205,3 +206,20 @@ def test_the_shutdown_screen_is_bye_plus_a_one_line_subtitle():
     ]
     bands = 1 + sum(1 for a, b in zip(rows, rows[1:]) if b - a > 1)
     assert bands >= 2
+
+
+@pytest.mark.django_db
+def test_settings_form_labels_follow_the_interface_language(client):
+    """Auto labels from field names stayed English: "Rotation:".
+
+    The form module imported eager gettext, so its labels, help texts and the
+    text placeholder were resolved once, in English, at import.
+    """
+    page = client.get(
+        "/plugins/edupi/lcd_display/", HTTP_ACCEPT_LANGUAGE="ro"
+    ).content.decode()
+
+    assert "Rotație:" in page
+    assert "Iluminare din spate:" in page
+    assert "Contrast:" in page
+    assert "Afișează față zâmbitoare la pornire:" in page

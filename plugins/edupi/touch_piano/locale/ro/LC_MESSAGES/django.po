@@ -471,6 +471,12 @@ msgstr "Afișează apăsările de taste pe interfața web în timp real"
 msgid "Sound wave generation"
 msgstr "Generarea undelor sonore"
 
+msgid "A laptop, tablet or TV showing this dashboard (the sound plays there)"
+msgstr "Un laptop, tabletă sau televizor care afișează acest panou (sunetul se aude acolo)"
+
+msgid "Open this dashboard on the laptop or TV; the notes play in its browser. A speaker on the Pi itself is optional."
+msgstr "Deschideți acest panou pe laptop sau televizor; notele se aud în browserul acestuia. Un difuzor pe Pi este opțional."
+
 msgid "Speaker or headphones (3.5mm jack)"
 msgstr "Difuzor sau căști (mufă 3.5mm)"
 

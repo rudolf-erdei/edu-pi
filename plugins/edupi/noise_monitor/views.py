@@ -289,11 +289,13 @@ class CustomThresholdConfigView(FormView):
     def form_valid(self, form):
         """Handle custom threshold form submission."""
         # Get or create custom profile
-        custom_profile, _ = NoiseProfile.objects.get_or_create(
+        # `_` is gettext in this module; unpacking into it would shadow every
+        # translation call in this method (the same trap noted in active_config).
+        custom_profile, _created = NoiseProfile.objects.get_or_create(
             profile_type=NoiseProfile.ProfileType.CUSTOM,
             defaults={
                 "name": "Custom",
-                "description": "User-defined custom thresholds",
+                "description": _("User-defined custom thresholds"),
                 "yellow_threshold": form.cleaned_data["yellow_threshold"],
                 "red_threshold": form.cleaned_data["red_threshold"],
             },
@@ -305,7 +307,7 @@ class CustomThresholdConfigView(FormView):
         custom_profile.save()
 
         # Create/update config
-        config, _ = NoiseMonitorConfig.objects.get_or_create(
+        config, _created_config = NoiseMonitorConfig.objects.get_or_create(
             is_default=True,
             defaults={
                 "name": form.cleaned_data["name"],

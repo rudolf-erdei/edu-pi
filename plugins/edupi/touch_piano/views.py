@@ -165,7 +165,7 @@ class PianoStartSessionView(View):
                     "success": True,
                     "session_id": session.id,
                     "message": _("Piano session started"),
-                    "config_name": config.name,
+                    "config_name": config.display_name,
                 }
             )
 
@@ -230,7 +230,7 @@ class PianoStatusView(View):
                         "has_active_session": True,
                         "session": {
                             "id": session.id,
-                            "config_name": session.config.name
+                            "config_name": session.config.display_name
                             if session.config
                             else None,
                             "total_presses": session.total_key_presses,
@@ -355,13 +355,12 @@ class PianoWebKeyPressView(View):
             # Check if there's an active session
             session_id = piano_service.get_session_id()
             if not session_id:
-                # Initialize a quick session for web play
-                piano_service.initialize_audio(volume=80)
-                piano_service.initialize_gpio()
-                piano_service.load_note_sounds()
+                # Initialize a quick session for web play. The page plays the
+                # note itself, so the Pi's own audio stays out of it.
+                piano_service.prepare_for_web_play()
 
             if action == "press":
-                piano_service.simulate_key_press(key_number)
+                piano_service.simulate_key_press(key_number, play_audio=False)
             else:
                 piano_service.simulate_key_release(key_number)
 
@@ -540,14 +539,16 @@ class PianoInstructionsView(View):
                 _("Aluminum foil or copper tape"),
                 _("6 x 1MΩ pull-up resistors (optional for capacitive sensing)"),
                 _("Jumper wires"),
-                _("Speaker or headphones (3.5mm jack)"),
+                _("A laptop, tablet or TV showing this dashboard (the sound plays there)"),
             ],
             "steps": [
                 _("Connect GPIO pins to conductive materials using jumper wires"),
                 _(
                     "Connect a 1MΩ resistor between each GPIO pin and ground (for capacitive sensing)"
                 ),
-                _("Connect speaker/headphones to the 3.5mm audio jack"),
+                _(
+                    "Open this dashboard on the laptop or TV; the notes play in its browser. A speaker on the Pi itself is optional."
+                ),
                 _("Start a piano session from this dashboard"),
                 _("Touch the conductive materials to play notes!"),
             ],

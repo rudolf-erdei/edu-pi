@@ -33,6 +33,12 @@ msgstr "Lucru în grup - Toleranță mai mare"
 msgid "Custom - User Defined"
 msgstr "Personalizat - Definit de utilizator"
 
+msgid "Custom"
+msgstr "Personalizat"
+
+msgid "User-defined custom thresholds"
+msgstr "Praguri definite de utilizator"
+
 msgid "Type of noise profile"
 msgstr "Tipul profilului de zgomot"
 

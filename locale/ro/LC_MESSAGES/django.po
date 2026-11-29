@@ -732,3 +732,42 @@ msgstr "Deschide setările modulului"
 msgid "Upload a logo image (PNG, JPG). Will be resized to 400x400px max."
 msgstr "Încarcă o imagine de logo (PNG, JPG). Va fi redimensionată la maximum 400x400 px."
 
+
+msgid "Enabled"
+msgstr "Activat"
+
+msgid "Total Installed"
+msgstr "Total instalate"
+
+msgid "Name"
+msgstr "Nume"
+
+msgid "Author"
+msgstr "Autor"
+
+msgid "Description"
+msgstr "Descriere"
+
+msgid "Status"
+msgstr "Stare"
+
+msgid "Last Updated"
+msgstr "Ultima actualizare"
+
+msgid "No plugins installed yet."
+msgstr "Nu este instalată nicio aplicație."
+
+msgid "Runtime Plugin Information"
+msgstr "Informații despre aplicațiile în rulare"
+
+msgid "Plugin Path"
+msgstr "Calea aplicației"
+
+msgid "GPIO Pins"
+msgstr "Pini GPIO"
+
+msgid "Stopped"
+msgstr "Oprit"
+
+msgid "None"
+msgstr "Niciunul"

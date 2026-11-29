@@ -294,3 +294,151 @@ def test_stopping_the_timer_gives_the_face_back_to_the_lcd(monkeypatch):
     service.stop_timer()
 
     assert resumed == ["face"]
+
+
+@pytest.mark.django_db
+def test_the_dashboard_beeps_in_the_browser_when_a_timer_ends(client):
+    """Sound through the laptop/TV, for boards without a buzzer or speaker.
+
+    The Pi buzzer is optional hardware; the page that started the timer can
+    sound a short tone when the session it was watching disappears.
+    """
+    from django.urls import reverse
+
+    page = client.get(reverse("activity_timer:dashboard")).content.decode()
+
+    assert "AudioContext" in page
+    assert "beepTimerDone" in page
+
+
+@pytest.mark.django_db
+def test_dashboard_names_the_default_config_in_the_interface_language(client):
+    TimerConfig.objects.create(
+        name="Default Timer", duration_minutes=10, is_default=True, is_active=True
+    )
+
+    page = client.get(
+        "/plugins/edupi/activity_timer/", HTTP_ACCEPT_LANGUAGE="ro"
+    ).content.decode()
+
+    box = page.split('id="current-config-name"', 1)[1].split("</span>", 1)[0]
+    assert "Timer implicit" in box
+
+
+@pytest.mark.django_db
+def test_starting_a_config_tells_the_page_its_name(client, no_hardware):
+    config = TimerConfig.objects.create(
+        name="Break Time", duration_minutes=10, is_active=True
+    )
+
+    response = client.post(
+        CONTROL,
+        {"action": "start", "config_id": config.id},
+        HTTP_ACCEPT_LANGUAGE="ro",
+    )
+
+    assert response.json()["config_name"] == "Pauză"
+
+
+def test_starting_the_timer_twice_does_not_rebuild_the_leds(monkeypatch):
+    """Pins were re-claimed on every start: 'GPIO17 is already in use'.
+
+    The service keeps one PWM device per pin; a second start must reuse them
+    instead of building new objects the old ones still own.
+    """
+    from plugins.edupi.activity_timer import timer_service as module
+
+    created = []
+
+    class Led:
+        def __init__(self, pin):
+            created.append(("led", pin))
+            self.value = 0
+
+        def off(self):
+            self.value = 0
+
+        def close(self):
+            pass
+
+    class Buzzer:
+        def __init__(self, pin):
+            created.append(("buzzer", pin))
+
+        def off(self):
+            pass
+
+        def close(self):
+            pass
+
+    service = object.__new__(module.TimerService)
+    service._initialized = True
+    service._red_led = service._green_led = service._blue_led = service._buzzer = None
+    service._brightness = 1.0
+    service._pins = None
+
+    monkeypatch.setattr(module, "PWMLED", Led)
+    monkeypatch.setattr(module, "Buzzer", Buzzer)
+
+    service.initialize_gpio(17, 27, 22, 3, brightness=100)
+    service.initialize_gpio(17, 27, 22, 3, brightness=50)
+
+    assert created == [("led", 17), ("led", 27), ("led", 22), ("buzzer", 3)]
+    assert service._brightness == 0.5
+
+
+@pytest.mark.django_db
+def test_sessions_left_running_by_a_restart_are_cancelled_on_boot():
+    from plugins.edupi.activity_timer.maintenance import cancel_orphaned_sessions
+
+    running = TimerSession.objects.create(
+        status=TimerSession.Status.RUNNING, duration_seconds=60, remaining_seconds=30
+    )
+    paused = TimerSession.objects.create(
+        status=TimerSession.Status.PAUSED, duration_seconds=60, remaining_seconds=20
+    )
+    done = TimerSession.objects.create(
+        status=TimerSession.Status.COMPLETED, duration_seconds=60, remaining_seconds=0
+    )
+
+    assert cancel_orphaned_sessions() == 2
+
+    running.refresh_from_db()
+    paused.refresh_from_db()
+    done.refresh_from_db()
+    assert running.status == TimerSession.Status.CANCELLED
+    assert paused.status == TimerSession.Status.CANCELLED
+    assert done.status == TimerSession.Status.COMPLETED
+
+
+@pytest.mark.django_db
+def test_plugin_boot_cancels_leftover_sessions():
+    from plugins.edupi.activity_timer.plugin import Plugin
+
+    leftover = TimerSession.objects.create(
+        status=TimerSession.Status.RUNNING, duration_seconds=60, remaining_seconds=30
+    )
+
+    Plugin("plugins.edupi.activity_timer").boot()
+
+    leftover.refresh_from_db()
+    assert leftover.status == TimerSession.Status.CANCELLED
+
+
+@pytest.mark.django_db
+def test_preset_buttons_reuse_their_config_instead_of_making_new_rows(client):
+    """Every press of a preset button used to add another identical row."""
+    payload = {
+        "name": "Quiz Time",
+        "duration_minutes": "15",
+        "is_active": "true",
+        "reuse": "1",
+    }
+
+    first = client.post("/plugins/edupi/activity_timer/configs/create/", payload)
+    second = client.post("/plugins/edupi/activity_timer/configs/create/", payload)
+
+    assert first.json()["success"] is True
+    assert second.json()["success"] is True
+    assert second.json()["reused"] is True
+    assert TimerConfig.objects.filter(name="Quiz Time").count() == 1

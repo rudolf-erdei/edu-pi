@@ -30,8 +30,6 @@ class Plugin(PluginBase):
 
     def boot(self) -> None:
         """Initialize the plugin and register GPIO pins."""
-        from django.utils.translation import gettext as _
-
         # Register GPIO pins for 6 piano keys
         # Using capacitive touch sensing with pull-up resistors
         # Pins updated to avoid SPI display conflicts (GPIO 8, 9, 10, 11 used by display)
@@ -46,14 +44,14 @@ class Plugin(PluginBase):
             }
         )
 
-        logger.info(
-            _("%(name)s plugin booted - GPIO pins registered") % {"name": self.name}
-        )
+        logger.info(f"{self.name} plugin booted - GPIO pins registered")
 
     def register(self) -> None:
         """Register models, URLs, and admin menus."""
         from django.urls import include, path
-        from django.utils.translation import gettext as _
+        # Lazy: registration runs once, at boot, in English. Eager gettext froze
+        # the Settings-tab description in English for the life of the process.
+        from django.utils.translation import gettext_lazy as _
 
         from .models import PianoConfig, PianoSession, KeyPress
 

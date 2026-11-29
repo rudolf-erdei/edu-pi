@@ -492,3 +492,11 @@ def test_the_updates_page_checks_as_soon_as_it_opens():
     )
 
     assert "\ncheckUpdates();" in js, "no automatic check on page load"
+
+
+def test_bare_updates_url_sends_the_teacher_to_the_settings_tab(client):
+    """/updates/ was a 404; the UI lives on Settings ?tab=updates."""
+    response = client.get("/updates/")
+
+    assert response.status_code == 302
+    assert response["Location"] == "/settings/?tab=updates"

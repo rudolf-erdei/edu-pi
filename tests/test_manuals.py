@@ -528,3 +528,16 @@ def test_shelves_show_four_cards_per_row(client):
     ):
         page = client.get(url).content.decode()
         assert "lg:grid-cols-4" in page, url
+
+
+def test_config_page_says_one_subject_and_one_manual(client):
+    year = Year.objects.create(name="5th year")
+    subject = ClassGroup.objects.create(year=year, name="Math")
+    Manual.objects.create(title="Book", description="D", subject=subject)
+
+    page = client.get(reverse("manuals:config"), HTTP_ACCEPT_LANGUAGE="ro").content.decode()
+
+    assert "1 materie" in page
+    assert "1 manual" in page
+    assert "1 materii" not in page
+    assert "1 manuale" not in page

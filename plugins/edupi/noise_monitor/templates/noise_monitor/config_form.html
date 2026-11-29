@@ -220,7 +220,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 {% for profile in profiles %}
                     <div class="bg-base-200 p-4 rounded-lg flex flex-col">
-                        <h3 class="font-semibold text-lg break-words">{{ profile.name }}</h3>
+                        <h3 class="font-semibold text-lg break-words">{{ profile.display_name }}</h3>
                         <p class="text-sm text-gray-500 mb-2">{{ profile.get_profile_type_display }}</p>
                         <div class="space-y-1 text-sm">
                             <div class="flex justify-between">
@@ -233,7 +233,7 @@
                             </div>
                         </div>
                         {% if profile.description %}
-                            <p class="text-xs text-gray-500 mt-2 break-words">{{ profile.description }}</p>
+                            <p class="text-xs text-gray-500 mt-2 break-words">{{ profile.display_description }}</p>
                         {% endif %}
 
                         {% if profile.pk == config.profile_id %}

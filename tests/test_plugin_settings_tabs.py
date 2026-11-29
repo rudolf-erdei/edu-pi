@@ -129,3 +129,19 @@ def test_builtin_plugins_point_at_their_own_configuration_page(import_path, url)
 
     assert plugin is not None
     assert url in [tab["url"] for tab in plugin.get_settings_tabs()]
+
+
+import pytest as _pytest
+
+
+@_pytest.mark.django_db
+def test_plugin_admin_page_follows_the_interface_language(client):
+    from django.contrib.auth.models import User
+
+    client.force_login(User.objects.create_superuser("admin", "a@b.c", "pw"))
+
+    page = client.get("/admin/plugins/", HTTP_ACCEPT_LANGUAGE="ro").content.decode()
+
+    assert "Aplicații instalate" in page
+    assert "Ultima actualizare" in page
+    assert "Informații despre aplicațiile în rulare" in page

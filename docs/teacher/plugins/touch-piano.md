@@ -81,6 +81,18 @@ Play using your computer keyboard:
 | G | Key 5 | G |
 | H | Key 6 | A |
 
+## Where the Sound Comes From
+
+Notes played from the web page sound **in the browser** — the laptop, tablet
+or TV showing the dashboard. The Pi needs no speaker, sound card or 3.5 mm
+connection for this. Touching the conductive keys still sounds on the Pi's
+own audio output, so a classroom with speakers on the board keeps that too.
+
+The browser creates the tone itself (a sine wave with its octave), so it works
+offline and needs no audio files. Playback starts on the first key press: a
+browser will not let a page make sound before the teacher has interacted with
+it.
+
 ## Starting a Session
 
 Pressing **Start Session** does two things beyond starting the piano.
@@ -170,6 +182,8 @@ Access settings via **Settings** > **Touch Piano**:
 
 ### Audio Device
 
+Only the physical conductive keys use this; web keys play in the browser.
+
 - **default**: System default audio
 - **hw:0,0**: Hardware device 0
 - **plughw:1,0**: USB audio device
@@ -247,10 +261,10 @@ View statistics in the plugin interface.
 
 ### No Sound
 
-1. Check speaker connection
-2. Verify volume > 0%
-3. Test audio device: `speaker-test`
-4. Check pygame audio initialization
+1. Web keys: check the laptop/TV volume and that the browser tab is not muted
+2. Physical keys: check the Pi's speaker connection and volume setting
+3. Test the Pi output: `speaker-test`
+4. Check pygame audio initialization in the service log
 
 ### Keys Not Responding
 

@@ -44,8 +44,33 @@ class PianoConfig(models.Model):
         verbose_name_plural = _("Piano Configurations")
         ordering = ["name"]
 
-    def __str__(self):
+    SEEDED_NAME = "Default Piano"
+    SEEDED_DESCRIPTION = "Standard 6-key piano layout"
+
+    @property
+    def display_name(self) -> str:
+        """The stored name in the interface language.
+
+        The default configuration is created once, in the language active
+        then; without this it read "Default Piano" on a Romanian page. A name
+        the teacher typed is returned unchanged.
+        """
+        from django.utils.translation import gettext
+
+        if self.name == self.SEEDED_NAME:
+            return gettext(self.name)
         return self.name
+
+    @property
+    def display_description(self) -> str:
+        from django.utils.translation import gettext
+
+        if self.description == self.SEEDED_DESCRIPTION:
+            return gettext(self.description)
+        return self.description
+
+    def __str__(self):
+        return self.display_name
 
 
 class PianoKey(models.Model):

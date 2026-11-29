@@ -1,53 +1,114 @@
-# Known Issues
+# Live test issues — 2026-11-29
 
-Open items only.
+Live test of the platform on the field Pi (tinko.local, commit `0ef067a`), driven
+through both SSH and the real web UI in Romanian and English, on desktop and
+phone widths. Every issue below was observed live. No destructive action was
+taken on the Pi.
 
-Re-checked against the field Pi 2026-09-26. Every open item says why it is still
-open and what would close it. PIN login shipped 2026-11-08; see
-`docs/teacher/settings.md` → Settings PIN.
+Status: all fixed in the working tree except the two items marked **deferred**
+and one that needs the next Pi update to confirm (compiled catalogue). Full
+suite: **816 passed**; translation audit 0 missing; `mkdocs --strict` clean.
 
-## Open — captive portal not yet exercised at boot with no cable
+## Critical
 
-**Field-tested 2026-11-26 over the Ethernet shortcut.** SSH on `eth0` kept the
-session alive while `wlan0` ran the hotspot. Proven on hardware:
+### 1. Noise history chart broken in Romanian — FIXED
+Django localized float geometry into the SVG (`y="150,8"`, `fill-opacity="0,14"`);
+browsers drop invalid attributes, so grid, bands and axis labels collapsed.
+Fix: `{% localize off %}` around the chart SVG.
+Guard: `DashboardChartTest.test_romanian_locale_does_not_put_commas_into_svg_geometry`.
 
-- offline decision (probe blocked) → setup mode entered;
-- `Tinko-Setup` hotspot created, `10.42.0.1` assigned, SSID/password
-  `Tinko-Setup` / `tinko1234`;
-- dnsmasq bound to `10.42.0.1:53` and wildcard-answering;
-- Flask portal on `:80`, and all six captive-detection routes answer
-  `302 -> http://10.42.0.1/`;
-- wrong password → worker reverts: hotspot and dnsmasq restored in ~6 s;
-- correct password → profile kept in `/etc`, portal and dnsmasq stopped,
-  `wlan0` joined the real network, Django 200 on both addresses;
-- `ALLOWED_HOSTS` now covers every interface (eth0 and wlan0 both answered;
-  mDNS may hand out either).
+### 2. Touch Piano GPIO never initialized — FIXED
+`device._name = ...` raises on current gpiozero (`DigitalInputDevice` has no
+settable attribute), aborting the whole key mapping; logged on every web press.
+Fix: the assignment is gone (nothing read it).
+Guard: `tests/test_touch_piano.py::test_gpio_initialization_does_not_write_attributes_onto_devices` (slotted fake device).
 
-Two bugs were found and fixed by this test:
+### 3. Routines never audibly played — FIXED
+The page sent only `start`, the server left the session `pending`, and the
+service refused to advance without a cached WAV; the Pi TTS is offline. Fix:
+the player speaks each line with the browser's speech synthesis, posts `play`,
+and advances the server line on every utterance; `play_line()` now tracks the
+line with or without audio. Dead `TODO: SCREEN` hooks removed.
+Guards: `tests/test_routines_playback.py` (play starts, next advances, page uses
+`speechSynthesis`, categories translated). Verified live locally: speaking,
+line 0 → 2 in sync, stop returns `stopped`.
 
-1. `nmcli -g GENERAL.STATE` returns `100 (connected)`, not `connected`. Both
-   `hotspot_is_up()` and `wlan0_has_realtime_connection()` compared
-   `connected*`, so the hotspot was up and setup mode still timed out before
-   dnsmasq or the portal started. `portal.py` had the same test.
-2. A **new** SSID used `nmcli dev wifi connect … password`, which created the
-   profile but failed activation with *"Secrets were required, but not
-   provided"*. While serving the hotspot the radio cannot scan. The worker now
-   creates the profile, writes `wpa-psk`/`psk`, then activates it.
+### 4. All sound came from the Pi — FIXED
+Requested change: laptop/TV audio. Piano uses a Web Audio oscillator (sine +
+octave, offline, no files); routines use browser speech; the timer plays a
+three-beep tone on completion. Pi audio remains only for physical piano keys
+and remains optional.
+Guards: template assertions in `test_touch_piano.py`, `test_activity_timer.py`;
+live local check: `AudioContext` running, frequencies correct.
 
-Still open:
+## Important
 
-- **True boot-time path.** This test forced the offline decision by blocking
-  the probe; the Pi always had `eth0`. A reboot with no cable and no known
-  WiFi is the real classroom failure and has not been run.
-- **Internet through the hotspot** (NetworkManager shared-mode NAT) was not
-  exercised; the portal is served locally.
-- Phones with Private DNS/DoH skip the wildcard DNS. Solved 2026-11-26 with
-  an nftables rule that redirects all HTTP from wlan0 to the portal
-  (`tinko_captive` table); field-verified present in setup mode. An
-  HTTPS-only probe can still skip the popup; `http://10.42.0.1/` works.
-## Known-inherent — single-radio wildcard DNS
+### 5. Plural forms wrong — FIXED
+`1 materii`, `1 elemente`, `1 manuale`. Lessons index/config/year and Manuals
+config now branch on `== 1`; new msgids `class`/`item`. Tests in
+`test_lesson_library.py` and `test_manuals.py`.
 
-`address=/#/10.42.0.1` breaks the Pi's own DNS while dnsmasq runs. Inherent to
-a one-radio design; it cannot be removed, only contained. Contained by the
-boot gate (the wildcard dnsmasq only starts when the Pi is genuinely offline)
-and by stopping dnsmasq on handoff and on watchdog teardown. No action.
+### 6. Seeded records stayed English — FIXED
+Lesson types, noise profiles (`Teaching`/`Custom` + descriptions), piano default
+config, routine categories, timer dashboard config box. Display-time translation
+properties, matching the `TimerPreset` precedent; a teacher-renamed value is
+shown as typed. Tests in each plugin suite.
+
+### 7. Piano settings-tab description English — FIXED
+`plugin.py` used eager `gettext` at registration; now `gettext_lazy` (log line
+is an f-string). Guard in `test_touch_piano.py`.
+
+### 8. Timer re-initialized GPIO on every start — FIXED
+`initialize_gpio()` now reuses devices when the pin set is unchanged; cleanup
+closes them and clears the set. Guard: `test_starting_the_timer_twice_does_not_rebuild_the_leds`.
+
+### 9. Stale `running`/`paused` sessions after restart — FIXED
+`cancel_orphaned_sessions()` runs in plugin `boot()`. Guards: two tests, one
+calling the function, one through `Plugin.boot()`.
+
+### 10. "Configurații Predefinite" duplicated rows — FIXED
+The buttons also failed validation (required colour fields were never posted) —
+they never worked at all. `reuse=1` fills defaults and returns the existing
+config; the JS sends it. Guard: `test_preset_buttons_reuse_their_config_instead_of_making_new_rows`.
+
+### 11. Timer box showed the wrong config after a preset start — FIXED
+Start response carries `config_name` (translated); the page updates the box.
+Guards: `test_starting_a_config_tells_the_page_its_name`,
+`test_dashboard_names_the_default_config_in_the_interface_language`.
+
+### 12. Narrow-screen overflow — FIXED
+Settings tab strip wraps; routines/piano/timer headers wrap their buttons;
+lesson breadcrumbs scroll; navbar brand truncates instead of spilling below the
+bar. Verified in the browser at 375 px: no horizontal page scroll.
+
+### 13. Untranslated framework strings — FIXED (one to confirm on next update)
+- LCD settings labels/help/placeholder: `gettext_lazy` + explicit labels.
+- PIN help `4–8 digits.`: `gettext_lazy` in the form module.
+- Plugin admin page: all strings wrapped and translated.
+- Timer `Warning %`: the catalogue entry exists; the field Pi still rendered
+  English, which points at the compiled catalogue on the device. The next update
+  recompiles; **confirm on the Pi**.
+- `/updates/`: now redirects to `Settings → Updates` (tested).
+
+## Minor
+
+### 14. Piano guide told teachers to plug a speaker into the Pi — FIXED
+Materials and step 3 now say sound comes from the browser on the laptop/TV; the
+Pi speaker is optional. Docs updated (piano, routines, timer).
+
+### 15. Duplicate connected-client rows — DEFERRED
+The System tab showed 24 identical `home` rows from one IP during the sweep;
+after signing in the registry held 2 entries and did not grow on further
+requests. Not reproducible, and changing the registry blind risks breaking a
+working counter. Watch it on the next update; the registry keys by a session
+id, so the likely cause is session churn before login.
+
+## Verified working
+
+Home + reorder, all 7 plugin cards, Lessons browse tree, lesson item iframe
+playback, upload/edit/config pages, Manuals tree + PDF viewer, Noise levels +
+chart endpoint, Activity Timer quick start / pause / resume / stop / presets /
+LCD countdown, Routines player UI and progress, LCD face moods + text +
+settings persistence, Settings PIN gate, Updates tab (auto-check on open),
+System tab storage/backup controls, Django admin login, Romanian throughout the
+main surfaces, `/jsi18n/`, media serving.

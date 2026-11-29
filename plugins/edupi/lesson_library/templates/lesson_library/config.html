@@ -36,7 +36,7 @@
             <div class="flex items-center gap-2">
               <span data-handle draggable="true" class="cursor-move text-base-content/50" title="{% trans 'Drag to reorder' %}">☰</span>
               <span class="font-semibold">{{ year.name }}</span>
-              <span class="badge badge-ghost">{{ year.classes.count }} {% trans "classes" %}</span>
+              <span class="badge badge-ghost">{% if year.classes.count == 1 %}1 {% trans "class" %}{% else %}{{ year.classes.count }} {% trans "classes" %}{% endif %}</span>
               <span class="ml-auto flex gap-1">
                 <button type="button" data-move="up" class="btn btn-ghost btn-xs" title="{% trans 'Move up' %}">↑</button>
                 <button type="button" data-move="down" class="btn btn-ghost btn-xs" title="{% trans 'Move down' %}">↓</button>
@@ -84,7 +84,7 @@
                 <div class="flex items-center gap-2">
                   <span data-handle draggable="true" class="cursor-move text-base-content/50" title="{% trans 'Drag to reorder' %}">☰</span>
                   <span class="font-semibold">{{ cls.name }}</span>
-                  <span class="badge badge-ghost">{{ cls.lessons.count }} {% trans "items" %}</span>
+                  <span class="badge badge-ghost">{% if cls.lessons.count == 1 %}1 {% trans "item" %}{% else %}{{ cls.lessons.count }} {% trans "items" %}{% endif %}</span>
                   <span class="ml-auto flex gap-1">
                     <button type="button" data-move="up" class="btn btn-ghost btn-xs" title="{% trans 'Move up' %}">↑</button>
                     <button type="button" data-move="down" class="btn btn-ghost btn-xs" title="{% trans 'Move down' %}">↓</button>
@@ -136,8 +136,8 @@
           <li data-id="{{ t.pk }}" class="rounded-lg bg-base-200 p-3 space-y-2">
             <div class="flex items-center gap-2">
               <span data-handle draggable="true" class="cursor-move text-base-content/50" title="{% trans 'Drag to reorder' %}">☰</span>
-              <span class="font-semibold">{{ t.name }}</span>
-              <span class="badge badge-ghost">{{ t.lessons.count }} {% trans "items" %}</span>
+              <span class="font-semibold">{{ t.display_name }}</span>
+              <span class="badge badge-ghost">{% if t.lessons.count == 1 %}1 {% trans "item" %}{% else %}{{ t.lessons.count }} {% trans "items" %}{% endif %}</span>
               <span class="ml-auto flex gap-1">
                 <button type="button" data-move="up" class="btn btn-ghost btn-xs" title="{% trans 'Move up' %}">↑</button>
                 <button type="button" data-move="down" class="btn btn-ghost btn-xs" title="{% trans 'Move down' %}">↓</button>

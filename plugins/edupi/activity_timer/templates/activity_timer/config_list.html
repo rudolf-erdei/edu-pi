@@ -7,7 +7,7 @@
 <div class="container mx-auto px-4 py-8">
     
     <!-- Header -->
-    <div class="flex justify-between items-center mb-8">
+    <div class="flex flex-wrap justify-between items-center gap-4 mb-8">
         <h1 class="text-4xl font-bold text-primary">{{ title }}</h1>
         <div class="flex gap-2">
             <a href="{% url 'activity_timer:config_create' %}" class="btn btn-primary">
@@ -159,6 +159,8 @@ function createPreset(name, duration) {
     formData.append('name', getPresetName(name));
     formData.append('duration_minutes', duration);
     formData.append('is_active', 'true');
+    // Reuse an existing config of the same name instead of adding another.
+    formData.append('reuse', '1');
     
     // Submit form via AJAX
     fetch('{% url "activity_timer:config_create" %}', {

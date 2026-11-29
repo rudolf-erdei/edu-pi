@@ -17,7 +17,7 @@
       <li><a href="{% url 'lesson_library:index' %}">{% trans "Lessons & Games" %}</a></li>
       <li><a href="{% url 'lesson_library:year' lesson.class_group.year.pk %}">{{ lesson.class_group.year.name }}</a></li>
       <li><a href="{% url 'lesson_library:class_group' lesson.class_group.pk %}">{{ lesson.class_group.name }}</a></li>
-      <li>{{ lesson.lesson_type.name }}</li>
+      <li>{{ lesson.lesson_type.display_name }}</li>
       <li>{{ lesson.title }}</li>
     </ul>
   </nav>

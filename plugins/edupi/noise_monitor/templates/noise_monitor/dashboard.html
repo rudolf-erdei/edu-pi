@@ -163,7 +163,7 @@
                 <div class="grid grid-cols-2 gap-4">
                     <div class="bg-base-200 p-3 rounded-lg">
                         <p class="text-sm font-semibold">{% trans "Profile" %}</p>
-                        <p class="text-lg">{{ profile.name|default:"N/A" }}</p>
+                        <p class="text-lg">{{ profile.display_name|default:"N/A" }}</p>
                     </div>
                     
                     <div class="bg-base-200 p-3 rounded-lg">
@@ -185,7 +185,7 @@
                 {% if profile.description %}
                     <div class="mt-4 p-3 bg-base-200 rounded-lg">
                         <p class="text-sm font-semibold">{% trans "Description" %}</p>
-                        <p class="text-sm">{{ profile.description }}</p>
+                        <p class="text-sm">{{ profile.display_description }}</p>
                     </div>
                 {% endif %}
             </div>
