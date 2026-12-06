@@ -1,15 +1,22 @@
 """Views for the Lessons & Games plugin."""
 
+import asyncio
+import hashlib
 import json
-import re
+import logging
 import os
+import re
+from pathlib import Path
 
+from django.conf import settings
 from django.contrib import messages
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.http import (
     FileResponse,
     Http404,
+    HttpResponse,
+    HttpResponseBadRequest,
     HttpResponseNotAllowed,
     JsonResponse,
 )
@@ -27,6 +34,81 @@ from .forms import (
     YearForm,
 )
 from .models import ClassGroup, Lesson, LessonType, Year
+
+logger = logging.getLogger(__name__)
+
+#: Long enough for a classroom sentence, short enough that the endpoint cannot
+#: be used to synthesize a book.
+TTS_MAX_CHARS = 300
+DEFAULT_TTS_VOICE = "ro-RO-AlinaNeural"
+
+
+def _tts_cache_dir() -> Path:
+    configured = getattr(settings, "LESSON_TTS_CACHE_DIR", None)
+    return Path(configured) if configured else Path(settings.BASE_DIR) / "cache" / "tts"
+
+
+def tts_speech(request):
+    """Female Romanian speech for the games, cached on disk.
+
+    Browsers on the Pi and on many laptops only expose the male Romanian voice,
+    which is why the games ask this endpoint first and fall back to the
+    browser's own voice when it fails (offline, or edge-tts unavailable).
+    """
+    text = (request.GET.get("text") or "").strip()
+    if not text or len(text) > TTS_MAX_CHARS:
+        return HttpResponseBadRequest("text must be 1..%d characters" % TTS_MAX_CHARS)
+
+    voice = getattr(settings, "LESSON_TTS_VOICE", DEFAULT_TTS_VOICE)
+    cache_dir = _tts_cache_dir()
+    key = hashlib.sha256(("%s|%s" % (voice, text)).encode("utf-8")).hexdigest()
+    path = cache_dir / ("%s.mp3" % key)
+
+    if not path.exists():
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        temporary = cache_dir / (".%s.part" % key)
+
+        def synthesize_edge() -> None:
+            import edge_tts
+
+            async def run() -> None:
+                communicate = edge_tts.Communicate(text, voice)
+                with temporary.open("wb") as handle:
+                    async for chunk in communicate.stream():
+                        if chunk.get("type") == "audio":
+                            handle.write(chunk["data"])
+
+            asyncio.run(run())
+
+        def synthesize_gtts() -> None:
+            from gtts import gTTS
+
+            # gTTS picks its own extension from the path; .part would make it
+            # write a WAV-named file, so save to a .mp3 sibling first.
+            mp3 = temporary.with_suffix(".mp3")
+            gTTS(text=text, lang="ro").save(str(mp3))
+            os.replace(mp3, temporary)
+
+        try:
+            try:
+                synthesize_edge()
+            except Exception as error:
+                # Microsoft's endpoint answers 403 from some networks/hosts;
+                # Google's Romanian voice is female too and is the fallback.
+                logger.warning("edge-tts failed (%s); trying gTTS", error)
+                synthesize_gtts()
+            os.replace(temporary, path)
+        except Exception as error:
+            logger.warning("TTS synthesis failed: %s", error)
+            try:
+                temporary.unlink()
+            except OSError:
+                pass
+            return HttpResponse(status=503)
+
+    response = FileResponse(path.open("rb"), content_type="audio/mpeg")
+    response["Cache-Control"] = "public, max-age=86400"
+    return response
 
 
 class IndexView(TemplateView):

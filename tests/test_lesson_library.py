@@ -854,3 +854,118 @@ def test_version_key_strips_only_real_revision_markers():
     # A sequel keeps its number, and ordinary words ending in -al are intact.
     assert _item_key("Game 2") == "game 2"
     assert _item_key("Finale") == "finale"
+
+
+def _register_lesson_urls():
+    from plugins.edupi.lesson_library.plugin import Plugin
+
+    Plugin("plugins.edupi.lesson_library").register()
+
+
+class _FakeCommunicate:
+    calls = []
+
+    def __init__(self, text, voice):
+        type(self).calls.append((text, voice))
+
+    async def stream(self):
+        yield {"type": "audio", "data": b"ID3-fake-mp3"}
+
+
+def test_tts_endpoint_speaks_with_the_female_voice_and_caches(client, settings, tmp_path, monkeypatch):
+    """The classroom needs a female Romanian voice; browsers often ship a male one.
+
+    The Pi has edge-tts and the ro-RO-AlinaNeural voice, so the game asks this
+    endpoint first and falls back to the browser only when it is unreachable.
+    """
+    _register_lesson_urls()
+    import edge_tts
+
+    settings.LESSON_TTS_CACHE_DIR = tmp_path
+    settings.LESSON_TTS_VOICE = "ro-RO-AlinaNeural"
+    _FakeCommunicate.calls = []
+    monkeypatch.setattr(edge_tts, "Communicate", _FakeCommunicate)
+
+    first = client.get("/plugins/edupi/lesson_library/tts/", {"text": "Găsește litera M."})
+    second = client.get("/plugins/edupi/lesson_library/tts/", {"text": "Găsește litera M."})
+
+    assert first.status_code == 200
+    assert first["Content-Type"] == "audio/mpeg"
+    assert b"".join(first.streaming_content) == b"ID3-fake-mp3"
+    assert second.status_code == 200
+    assert _FakeCommunicate.calls == [("Găsește litera M.", "ro-RO-AlinaNeural")]
+
+
+def test_tts_endpoint_rejects_empty_and_overlong_text(client, settings, tmp_path):
+    _register_lesson_urls()
+    settings.LESSON_TTS_CACHE_DIR = tmp_path
+
+    assert client.get("/plugins/edupi/lesson_library/tts/").status_code == 400
+    assert client.get("/plugins/edupi/lesson_library/tts/", {"text": "x" * 301}).status_code == 400
+
+
+def test_tts_endpoint_reports_failure_so_the_page_can_fall_back(client, settings, tmp_path, monkeypatch):
+    _register_lesson_urls()
+    import edge_tts
+
+    settings.LESSON_TTS_CACHE_DIR = tmp_path
+
+    class Broken:
+        def __init__(self, text, voice):
+            pass
+
+        async def stream(self):
+            raise RuntimeError("no network")
+            yield  # pragma: no cover
+
+    import gtts
+
+    class BrokenGoogle:
+        def __init__(self, **kwargs):
+            pass
+
+        def save(self, path):
+            raise RuntimeError("no network")
+
+    monkeypatch.setattr(edge_tts, "Communicate", Broken)
+    monkeypatch.setattr(gtts, "gTTS", BrokenGoogle)
+
+    response = client.get("/plugins/edupi/lesson_library/tts/", {"text": "Bună"})
+
+    assert response.status_code == 503
+
+
+def test_tts_endpoint_falls_back_to_gtts_when_edge_is_blocked(client, settings, tmp_path, monkeypatch):
+    """Microsoft's endpoint answers 403 from the field Pi; Google's voice is female too."""
+    import edge_tts
+    import gtts
+
+    _register_lesson_urls()
+    settings.LESSON_TTS_CACHE_DIR = tmp_path
+
+    class Blocked:
+        def __init__(self, text, voice):
+            pass
+
+        async def stream(self):
+            raise RuntimeError("403 Invalid response status")
+            yield  # pragma: no cover
+
+    class FakeGoogle:
+        calls = []
+
+        def __init__(self, text, lang):
+            type(self).calls.append((text, lang))
+
+        def save(self, path):
+            with open(path, "wb") as handle:
+                handle.write(b"ID3-gtts-mp3")
+
+    monkeypatch.setattr(edge_tts, "Communicate", Blocked)
+    monkeypatch.setattr(gtts, "gTTS", FakeGoogle)
+
+    response = client.get("/plugins/edupi/lesson_library/tts/", {"text": "Bună"})
+
+    assert response.status_code == 200
+    assert b"".join(response.streaming_content) == b"ID3-gtts-mp3"
+    assert FakeGoogle.calls == [("Bună", "ro")]

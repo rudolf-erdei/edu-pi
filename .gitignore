@@ -67,3 +67,5 @@ staticfiles/
 ISSUES.md
 ISSUES.md
 REQUIREMENTS.md
+
+/cache/

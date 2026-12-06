@@ -59,6 +59,12 @@ The result needs no server and no internet once uploaded; Tailwind from the CDN
 is the only part that needs a connection, and the item card warns when a file
 references an external host.
 
+The games read their instructions and feedback aloud with a female Romanian
+voice. The first time a phrase is spoken, Tinko generates it on the Pi (edge-tts
+Alina, or Google's Romanian voice when Microsoft blocks the Pi) and caches it;
+after that it plays instantly, even offline. If no voice service is reachable,
+the game falls back to the browser's own voice.
+
 ## Finding an item
 
 The plugin opens on the list of years:

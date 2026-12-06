@@ -12,6 +12,7 @@ urlpatterns = [
     path("class/<int:pk>/", views.ClassGroupView.as_view(), name="class_group"),
     path("item/<int:pk>/", views.ItemView.as_view(), name="item"),
     path("item/<int:pk>/play/", views.item_play, name="item_play"),
+    path("tts/", views.tts_speech, name="tts"),
     path("item/<int:pk>/edit/", views.ItemEditView.as_view(), name="item_edit"),
     path("item/<int:pk>/delete/", views.item_delete, name="item_delete"),
     path("upload/", views.UploadView.as_view(), name="upload"),
