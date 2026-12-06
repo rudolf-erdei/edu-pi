@@ -1,6 +1,7 @@
 """Tests for the Lessons & Games plugin."""
 
 import json
+from pathlib import Path
 
 import pytest
 from django.core.files.base import ContentFile
@@ -400,17 +401,60 @@ def test_the_file_input_is_reachable_by_tapping_it(client):
     assert 'for="id_file"' in page and 'type="file"' in page
 
 
-def test_two_uploads_with_the_same_filename_stay_separate(client, settings, tmp_path):
+def test_reuploading_the_same_title_replaces_the_file_in_place(client, settings, tmp_path):
+    """A teacher uploading a fixed version means "update", not "add another"."""
     settings.MEDIA_ROOT = tmp_path
     year = Year.objects.create(name="1st year")
     group = ClassGroup.objects.create(year=year, name="Math")
     kind, _ = LessonType.objects.get_or_create(name="Game")
 
-    client.post(reverse("lesson_library:upload"), _upload_payload(group, kind))
-    client.post(reverse("lesson_library:upload"), _upload_payload(group, kind))
+    client.post(
+        reverse("lesson_library:upload"),
+        _upload_payload(group, kind, content=b"<html>old</html>"),
+    )
+    lesson = Lesson.objects.get()
+    old_path = lesson.file.path
+    old_id = lesson.pk
 
-    paths = {lesson.file.path for lesson in Lesson.objects.all()}
-    assert len(paths) == 2
+    client.post(
+        reverse("lesson_library:upload"),
+        _upload_payload(
+            group,
+            kind,
+            content=b"<html>new</html>",
+            description="fixed version",
+        ),
+    )
+
+    page = client.get(
+        reverse("lesson_library:class_group", args=[group.pk])
+    ).content.decode()
+    assert "Item updated" in page
+
+    lesson = Lesson.objects.get()
+    assert lesson.pk == old_id
+    assert lesson.description == "fixed version"
+    assert lesson.size_bytes == len(b"<html>new</html>")
+    with open(lesson.file.path, "rb") as handle:
+        assert handle.read() == b"<html>new</html>"
+    assert not Path(old_path).exists()
+
+
+def test_the_same_title_in_another_type_or_class_is_a_different_item(
+    client, settings, tmp_path
+):
+    settings.MEDIA_ROOT = tmp_path
+    year = Year.objects.create(name="1st year")
+    group = ClassGroup.objects.create(year=year, name="Math")
+    other_group = ClassGroup.objects.create(year=year, name="Science")
+    game, _ = LessonType.objects.get_or_create(name="Game")
+    lesson_type, _ = LessonType.objects.get_or_create(name="Lesson")
+
+    client.post(reverse("lesson_library:upload"), _upload_payload(group, game))
+    client.post(reverse("lesson_library:upload"), _upload_payload(group, lesson_type))
+    client.post(reverse("lesson_library:upload"), _upload_payload(other_group, game))
+
+    assert Lesson.objects.count() == 3
 
 
 def test_edit_without_a_file_keeps_it(client, settings, tmp_path):
@@ -753,3 +797,60 @@ def test_the_ai_prompt_is_translated_too(client):
     assert "Prompt AI pentru un joc compatibil" in page
     assert "un singur fișier HTML" in page
     assert "#1B5E43" in page
+
+
+def test_a_versioned_filename_updates_the_same_item(client, settings, tmp_path):
+    """A teacher's fixed file is often "game_v2.html"; the title follows it.
+
+    Without this, the auto-filled title made "Balls v2" a second item even
+    though the teacher meant to replace "Balls".
+    """
+    settings.MEDIA_ROOT = tmp_path
+    year = Year.objects.create(name="1st year")
+    group = ClassGroup.objects.create(year=year, name="Math")
+    kind, _ = LessonType.objects.get_or_create(name="Game")
+
+    client.post(
+        reverse("lesson_library:upload"),
+        _upload_payload(group, kind, title="Balls", name="balls.html"),
+    )
+    client.post(
+        reverse("lesson_library:upload"),
+        _upload_payload(group, kind, title="Balls v2", name="balls_v2.html"),
+    )
+
+    assert Lesson.objects.count() == 1
+    assert Lesson.objects.get().title == "Balls v2"
+
+
+def test_a_sequel_number_is_not_a_version(client, settings, tmp_path):
+    """"Game 2" is a different game, not a revision of "Game"."""
+    settings.MEDIA_ROOT = tmp_path
+    year = Year.objects.create(name="1st year")
+    group = ClassGroup.objects.create(year=year, name="Math")
+    kind, _ = LessonType.objects.get_or_create(name="Game")
+
+    client.post(
+        reverse("lesson_library:upload"),
+        _upload_payload(group, kind, title="Game", name="game.html"),
+    )
+    client.post(
+        reverse("lesson_library:upload"),
+        _upload_payload(group, kind, title="Game 2", name="game2.html"),
+    )
+
+    assert Lesson.objects.count() == 2
+
+
+def test_version_key_strips_only_real_revision_markers():
+    from plugins.edupi.lesson_library.views import _item_key
+
+    assert _item_key("Balls v2") == "balls"
+    assert _item_key("Balls_v3") == "balls"
+    assert _item_key("Balls final") == "balls"
+    assert _item_key("Balls fixed") == "balls"
+    assert _item_key("Balls (1)") == "balls"
+    assert _item_key("Balls version 4") == "balls"
+    # A sequel keeps its number, and ordinary words ending in -al are intact.
+    assert _item_key("Game 2") == "game 2"
+    assert _item_key("Finale") == "finale"

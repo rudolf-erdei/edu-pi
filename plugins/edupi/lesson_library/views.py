@@ -1,6 +1,7 @@
 """Views for the Lessons & Games plugin."""
 
 import json
+import re
 import os
 
 from django.contrib import messages
@@ -179,6 +180,52 @@ def item_delete(request, pk):
     return redirect("lesson_library:class_group", pk=group_id)
 
 
+#: Tail words that mark a revision rather than a new topic. "Game 2" is not
+#: here on purpose: a sequel is a different game, a "v2" is the same one.
+_VERSION_WORDS = {"final", "fixed", "copy", "rev", "revision", "version"}
+
+
+def _item_key(title: str) -> str:
+    """The title with version markers removed, for matching re-uploads.
+
+    Teachers often save a fixed file as "game_v2.html" or "game final.html",
+    and the title follows the file name. Without this the new upload became a
+    second item. Only clear version markers are stripped; a trailing bare
+    number stays, so "Game 2" remains a different game.
+    """
+    text = re.sub(r"\(\s*\d+\s*\)", " ", title.lower())
+    tokens = re.sub(r"[^a-z0-9]+", " ", text).strip().split()
+    while tokens:
+        last = tokens[-1]
+        if last in _VERSION_WORDS or re.fullmatch(r"v\d+", last):
+            tokens.pop()
+            continue
+        if len(tokens) > 1 and tokens[-2] in {"v", "version", *_VERSION_WORDS}:
+            if last.isdigit():
+                tokens.pop()
+                continue
+        break
+    return " ".join(tokens)
+
+
+def _find_replacement(cleaned, title: str):
+    """The item this upload updates, if any: newest exact title, else by key."""
+    candidates = Lesson.objects.filter(
+        class_group=cleaned["class_group"],
+        lesson_type=cleaned["lesson_type"],
+    ).order_by("-created_at")
+    exact = candidates.filter(title__iexact=title).first()
+    if exact:
+        return exact
+    key = _item_key(title)
+    if not key:
+        return None
+    for candidate in candidates:
+        if _item_key(candidate.title) == key:
+            return candidate
+    return None
+
+
 class UploadView(View):
     """Upload one HTML file with the labels that lead back to it."""
 
@@ -214,19 +261,43 @@ class UploadView(View):
 
         cleaned = form.cleaned_data
         uploaded = cleaned["file"]
-        lesson = Lesson(
-            title=cleaned["title"],
-            description=cleaned["description"],
-            class_group=cleaned["class_group"],
-            lesson_type=cleaned["lesson_type"],
-            original_filename=uploaded.name,
-            size_bytes=uploaded.size,
-            external_refs=form.external_hosts,
-        )
-        lesson.file = uploaded
-        lesson.save()
 
-        messages.success(request, _("Item uploaded."))
+        # Re-uploading under the same title, class and type means "here is the
+        # fixed version", not "file a second copy". The item is updated in
+        # place so its link, bookmarks and history keep working; a different
+        # title (or another class/type) is still a new item.
+        existing = _find_replacement(cleaned, cleaned["title"])
+
+        if existing:
+            lesson = existing
+            old_file = lesson.file if lesson.file else None
+            with transaction.atomic():
+                lesson.title = cleaned["title"]
+                lesson.description = cleaned["description"]
+                lesson.original_filename = uploaded.name
+                lesson.size_bytes = uploaded.size
+                lesson.external_refs = form.external_hosts
+                lesson.file = uploaded
+                lesson.save()
+            if old_file:
+                # After the new file is stored, as in the edit view.
+                old_file.delete(save=False)
+            messages.success(
+                request, _("Item updated — the previous file was replaced.")
+            )
+        else:
+            lesson = Lesson(
+                title=cleaned["title"],
+                description=cleaned["description"],
+                class_group=cleaned["class_group"],
+                lesson_type=cleaned["lesson_type"],
+                original_filename=uploaded.name,
+                size_bytes=uploaded.size,
+                external_refs=form.external_hosts,
+            )
+            lesson.file = uploaded
+            lesson.save()
+            messages.success(request, _("Item uploaded."))
         if form.external_hosts:
             messages.warning(
                 request,

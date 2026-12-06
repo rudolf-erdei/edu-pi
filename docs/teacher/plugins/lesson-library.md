@@ -23,6 +23,15 @@ Open **Lessons & Games** from the dashboard and press **Upload**.
    year you pick.
 5. Press **Upload**.
 
+**Publishing a fixed version.** Upload the new file with the same title, class
+and type and Tinko replaces that item's file in place: the link, bookmarks and
+history stay the same, the old file is deleted, and a toast says the item was
+updated. Titles ending in `v2`, `v3`, `final`, `fixed`, `copy`, `rev` or `(1)`
+count as the same title, so `game.html` and `game_v2.html` update one item; a
+trailing plain number does not (`Game 2` is a different game). A different
+title — or the same title in another class or type — is a new item. The item's **Edit** page also has **Replace file (optional)** for
+changing only the file.
+
 If the file loads anything from the internet — a font, a style sheet, a script
 from a CDN — Tinko stores the item but warns you and shows a **Needs internet**
 badge on its card. A classroom Pi may have no internet at all, so a lesson that

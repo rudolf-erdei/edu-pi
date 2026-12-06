@@ -12,7 +12,10 @@
     </ul>
   </nav>
 
-  <h1 class="text-3xl font-bold mb-6">{% trans "Upload a lesson or a game" %}</h1>
+  <h1 class="text-3xl font-bold mb-2">{% trans "Upload a lesson or a game" %}</h1>
+  <p class="text-base-content/60 mb-6">
+    {% trans "Uploading again with the same title, class and type replaces the file of that item — that is how you publish a fixed version. Titles ending in v2, final or (1) count as the same title." %}
+  </p>
 
   <form method="post" enctype="multipart/form-data" class="space-y-5">
     {% csrf_token %}

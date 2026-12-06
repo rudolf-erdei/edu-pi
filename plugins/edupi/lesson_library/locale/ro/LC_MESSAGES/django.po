@@ -121,6 +121,9 @@ msgstr "Element salvat."
 msgid "Item uploaded."
 msgstr "Element încărcat."
 
+msgid "Item updated — the previous file was replaced."
+msgstr "Element actualizat — fișierul anterior a fost înlocuit."
+
 msgid "Items"
 msgstr "Elemente"
 
@@ -312,3 +315,6 @@ msgstr "Înlocuiește câmpurile din paranteze drepte: materie [SUBJECT], an [GR
 
 msgid "The file must open and run with no console errors."
 msgstr "Fișierul trebuie să se deschidă și să ruleze fără erori în consolă."
+
+msgid "Uploading again with the same title, class and type replaces the file of that item — that is how you publish a fixed version. Titles ending in v2, final or (1) count as the same title."
+msgstr "Dacă încărcați din nou cu același titlu, materie și tip, fișierul acelui element este înlocuit — așa publicați o versiune corectată. Titlurile care se termină cu v2, final sau (1) sunt considerate același titlu."
